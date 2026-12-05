@@ -1,4 +1,4 @@
-name: Focal 3 integration validation
+name: Lumiq 3 integration validation
 on:
   push:
     branches: [main, codex/focal-3-integration]
@@ -66,13 +66,13 @@ jobs:
           xcodebuild -project Focal.xcodeproj -scheme Focal -configuration Release -destination 'generic/platform=iOS' -archivePath build/Focal.xcarchive CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO archive
           test ! -f build/Focal.xcarchive/Products/Applications/Focal.app/CloudComposition.local.json
       - name: Public Release IPA packaging
-        run: python3 scripts/package_public_ipa.py --app build/Focal.xcarchive/Products/Applications/Focal.app --output build/Focal-unsigned.ipa
+        run: python3 scripts/package_public_ipa.py --app build/Focal.xcarchive/Products/Applications/Focal.app --output build/Lumiq-unsigned.ipa
       - name: Non-secret Debug iPhone archive and IPA
         run: |
           set -euo pipefail
           test ! -e LocalDeveloper/CloudComposition.local.json
           xcodebuild -project Focal.xcodeproj -scheme Focal -configuration Debug -destination 'generic/platform=iOS' -archivePath build/Focal-PublicDebug.xcarchive CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO archive
-          python3 scripts/package_public_ipa.py --app build/Focal-PublicDebug.xcarchive/Products/Applications/Focal.app --output build/Focal-Debug-unsigned.ipa
+          python3 scripts/package_public_ipa.py --app build/Focal-PublicDebug.xcarchive/Products/Applications/Focal.app --output build/Lumiq-Debug-unsigned.ipa
       - name: Private Debug packaging with mock credential only
         run: env -u GEMINI_API_KEY python3 scripts/test_personal_cloud_native.py
   backend-container:

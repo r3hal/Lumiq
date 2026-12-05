@@ -9,8 +9,8 @@ You do not need a paid Apple Developer membership to test this app on your own i
 1. Download and extract Focal.zip. Upload the contents of the Focal folder to a private GitHub repository. `codemagic.yaml` must be at the repository root.
 2. Create a **personal** Codemagic account and connect the repository. Codemagic currently provides individuals with 500 free monthly build minutes on its macOS M2 machines; team accounts do not get those free minutes. Stay within the allowance and do not enable paid overage for a free-only setup.
 3. Run `ios-check` first to compile and run the composition tests using Apple's toolchain. This has not yet been run by the authoring workspace, so any build errors need to be resolved before proceeding.
-4. Run **Focal - unsigned IPA for free personal sideloading** (`ios-sideload`). This workflow does not need Apple keys or signing certificates.
-5. After a successful build, download `Focal-unsigned.ipa` from its artifacts. This is compiled app code, but still requires signing by AltStore before it will run on an iPhone.
+4. Run **Lumiq - unsigned IPA for free personal sideloading** (`ios-sideload`). This workflow does not need Apple keys or signing certificates.
+5. After a successful build, download `Lumiq-unsigned.ipa` from its artifacts. This is compiled app code, but still requires signing by AltStore before it will run on an iPhone.
 
 ## Install using your regular Apple Account
 
@@ -18,7 +18,7 @@ You do not need a paid Apple Developer membership to test this app on your own i
 2. Install the prerequisites specified there, install AltServer, connect your unlocked iPhone by USB, trust the computer, and use AltServer to install AltStore Classic.
 3. Enter your Apple Account details in the official tool on your own computer. Do not place credentials in the Git repository, build workflow, or chat.
 4. Follow the official instructions to trust your developer profile and enable Developer Mode on the iPhone.
-5. Transfer the downloaded IPA to Files on the iPhone. In AltStore Classic, open My Apps, tap **+**, and select `Focal-unsigned.ipa`. Keep AltServer running and reachable while AltStore signs and installs it.
+5. Transfer the downloaded IPA to Files on the iPhone. In AltStore Classic, open My Apps, tap **+**, and select `Lumiq-unsigned.ipa`. Keep AltServer running and reachable while AltStore signs and installs it.
 6. Open Focal from the Home Screen and allow camera access.
 
 ## The free-account limits

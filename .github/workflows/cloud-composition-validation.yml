@@ -1,4 +1,4 @@
-name: Focal experimental cloud composition validation
+name: Lumiq experimental cloud composition validation
 on:
   push:
     branches: [codex/focal-cloud-composition-scan]

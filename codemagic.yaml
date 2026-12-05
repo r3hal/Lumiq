@@ -2,7 +2,7 @@
 # For free personal installation, run ios-sideload. ios-check runs optional tests.
 workflows:
   ios-sideload:
-    name: Focal - unsigned IPA for free personal sideloading
+    name: Lumiq - unsigned IPA for free personal sideloading
     instance_type: mac_mini_m2
     max_build_duration: 45
     environment:
@@ -28,13 +28,13 @@ workflows:
           set -euo pipefail
           python3 scripts/package_public_ipa.py \
             --app build/Focal.xcarchive/Products/Applications/Focal.app \
-            --output build/Focal-unsigned.ipa
+            --output build/Lumiq-unsigned.ipa
     artifacts:
-      - build/Focal-unsigned.ipa
+      - build/Lumiq-unsigned.ipa
       - build/FocalTests.xcresult
 
   ios-check:
-    name: Focal - build and test (no Apple signing required)
+    name: Lumiq - build and test (no Apple signing required)
     instance_type: mac_mini_m2
     max_build_duration: 45
     environment:
@@ -53,7 +53,7 @@ workflows:
 
 
   ios-evaluation:
-    name: Focal - developer intelligence evaluation IPA
+    name: Lumiq - developer intelligence evaluation IPA
     instance_type: mac_mini_m2
     max_build_duration: 45
     environment:
@@ -79,14 +79,14 @@ workflows:
           set -euo pipefail
           python3 scripts/package_public_ipa.py \
             --app build/Focal.xcarchive/Products/Applications/Focal.app \
-            --output build/Focal-unsigned.ipa
+            --output build/Lumiq-unsigned.ipa
     artifacts:
-      - build/Focal-unsigned.ipa
+      - build/Lumiq-unsigned.ipa
       - build/FocalTests.xcresult
 
 
   ios-debug-sideload:
-    name: Focal - public Debug test IPA (no embedded credentials)
+    name: Lumiq - public Debug test IPA (no embedded credentials)
     instance_type: mac_mini_m2
     max_build_duration: 45
     environment:
@@ -116,16 +116,16 @@ workflows:
           set -euo pipefail
           python3 scripts/package_public_ipa.py \
             --app build/Focal-PublicDebug.xcarchive/Products/Applications/Focal.app \
-            --output build/Focal-Debug-unsigned.ipa
+            --output build/Lumiq-Debug-unsigned.ipa
     artifacts:
-      - build/Focal-Debug-unsigned.ipa
+      - build/Lumiq-Debug-unsigned.ipa
       - build/PublicDebugTests.xcresult
 
 
   # PERSONAL ONLY: select main + manual start + Enable SSH/VNC access. Never publish this IPA.
   # GEMINI_API_KEY must be Secret in the app-scoped focal_cloud_personal group.
   ios-cloud-personal:
-    name: Focal - PRIVATE Debug Cloud Scan (SSH download only)
+    name: Lumiq - PRIVATE Debug Cloud Scan (SSH download only)
     instance_type: mac_mini_m2
     max_build_duration: 45
     environment:

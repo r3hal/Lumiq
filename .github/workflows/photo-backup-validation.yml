@@ -1,4 +1,4 @@
-name: Focal owner photo backup validation
+name: Lumiq owner photo backup validation
 on:
   push:
     branches: [codex/focal-google-drive-backup, codex/focal-exact-drive-folder]

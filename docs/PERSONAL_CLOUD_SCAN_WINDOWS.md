@@ -42,7 +42,7 @@ The workflow imports only the new group. It disables shell tracing and removes G
 ## 2. Start the correct manual build
 
 1. In Codemagic choose **Start new build**.
-2. Select branch **main** and workflow **Focal - PRIVATE Debug Cloud Scan (SSH download only)** / **ios-cloud-personal**.
+2. Select branch **main** and workflow **Lumiq - PRIVATE Debug Cloud Scan (SSH download only)** / **ios-cloud-personal**.
 3. Select **Enable SSH/VNC access** before starting. It must be enabled for each build. Prepare Git Bash on Windows for Codemagic's generated SSH connection script.
 4. Start the build. No push, PR or tag event automatically starts this workflow. Its credential-bearing builder also refuses main, other branches, tags and PR contexts.
 5. Watch the unit and native regression steps. No developer config exists during native tests.

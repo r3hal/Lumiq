@@ -1,4 +1,4 @@
-name: Focal Phase 1 validation
+name: Lumiq Phase 1 validation
 on:
   push:
     branches: [codex/focal-phase1-reliability]
