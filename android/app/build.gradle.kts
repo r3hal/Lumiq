@@ -29,6 +29,11 @@ val builtInGroqKey: String = run {
 val ciVersionCode: Int? = System.getenv("LUMIQ_VERSION_CODE")?.trim()?.takeIf { it.isNotEmpty() }?.let {
     it.toIntOrNull()?.takeIf { code -> code in 1..2_100_000_000 } ?: error("LUMIQ_VERSION_CODE must be a positive integer, got '$it'")
 }
+// Shown version: every GitHub build counts up the last number (3.2.5, 3.2.6, ...) from its versionCode,
+// which the workflow sets to 100 + run number. Change VERSION_BASE for a bigger release (e.g. "3.3").
+// Local and Codemagic builds show 3.2.1.
+val VERSION_BASE = "3.2"
+val appVersionName: String = "$VERSION_BASE.${ciVersionCode?.let { (it - 100).coerceAtLeast(1) } ?: 1}-android"
 val updateRepo: String = (System.getenv("LUMIQ_UPDATE_REPO") ?: "r3hal/lumiq").trim().also {
     require(it.isEmpty() || Regex("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$").matches(it)) { "LUMIQ_UPDATE_REPO must look like owner/repo" }
 }
@@ -49,7 +54,7 @@ android {
         minSdk = 26
         targetSdk = 36
         versionCode = ciVersionCode ?: 2
-        versionName = "3.2.1-android"
+        versionName = appVersionName
         buildConfigField("String", "UPDATE_REPO", "\"$updateRepo\"")
         buildConfigField("String", "LEARNING_URL", "\"$learningUrl\"")
         buildConfigField("String", "BUILT_IN_GROQ_KEY", "\"${builtInGroqKey.replace("\"", "")}\"")
