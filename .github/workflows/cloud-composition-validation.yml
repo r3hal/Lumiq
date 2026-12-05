@@ -2,7 +2,7 @@ name: Focal experimental cloud composition validation
 on:
   push:
     branches: [codex/focal-cloud-composition-scan]
-    paths: ["Focal/**", "FocalTests/**", "Focal.xcodeproj/**", "scripts/**", "codemagic.yaml", ".github/workflows/cloud-composition-validation.yml", "DeveloperExamples/**", ".gitignore"]
+    paths: ["Focal/**", "FocalTests/**", "Focal.xcodeproj/**", "scripts/**", "codemagic.yaml", ".github/workflows/cloud-composition-validation.yml", ".gitignore"]
 permissions:
   contents: read
 concurrency:
