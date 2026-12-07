@@ -24,6 +24,9 @@ object Palette {
     val glass = Color.White.copy(alpha = 0.10f)
     /** Controls floating on the camera image: dark enough to read over a bright sky. */
     val onImage = Color(0x8C0B0B10)
+    /** Frosted control on the camera image (immersive camera): fill and hairline edge. */
+    val frost = Color(0xA6141420)
+    val frostEdge = Color.White.copy(alpha = 0.14f)
     val text = Color(0xFFF6F5FA)
     val muted = Color(0xFF9C9AAB)
     /** Brand accent for selection, switches and primary buttons (Soft Iris). */

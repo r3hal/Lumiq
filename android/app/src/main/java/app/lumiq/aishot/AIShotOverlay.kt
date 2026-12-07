@@ -78,6 +78,14 @@ fun AIShotOverlay(model: AIShotModel, tilt: DeviceTilt, modifier: Modifier = Mod
                 val h = (f.height * size.height).toFloat()
                 val target = Offset(left + w / 2, top + h / 2)
                 if (f.width < 0.85 && !model.zoomedIn) {
+                    // Dim everything outside the shot so it stands out.
+                    val dim = Color.Black.copy(alpha = 0.32f)
+                    val l = left.coerceIn(0f, size.width); val r = (left + w).coerceIn(0f, size.width)
+                    val t = top.coerceIn(0f, size.height); val b = (top + h).coerceIn(0f, size.height)
+                    drawRect(dim, Offset(0f, 0f), Size(size.width, t))
+                    drawRect(dim, Offset(0f, b), Size(size.width, size.height - b))
+                    drawRect(dim, Offset(0f, t), Size(l, b - t))
+                    drawRect(dim, Offset(r, t), Size(size.width - r, b - t))
                     drawRoundRect(Color.Black.copy(alpha = 0.3f), Offset(left, top + 1.5f), Size(w, h), CornerRadius(10.dp.toPx()), style = Stroke(5.dp.toPx()))
                     drawRoundRect(Palette.yellow, Offset(left, top), Size(w, h), CornerRadius(10.dp.toPx()), style = Stroke(3.dp.toPx()))
                 }

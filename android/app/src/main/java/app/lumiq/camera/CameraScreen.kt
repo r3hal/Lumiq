@@ -76,6 +76,12 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.ui.draw.alpha
 import app.lumiq.ui.DialogText
 import app.lumiq.ui.LumiqDialog
 import app.lumiq.ui.LumiqMenu
@@ -266,109 +272,127 @@ fun CameraScreen(
         val bars = WindowInsets.systemBars.asPaddingValues()
         val statusBar = bars.calculateTopPadding()
         val navBar = bars.calculateBottomPadding()
-        val topBar = 56.dp
-        // The image is shown at the photo's exact shape (capture is cropped to the viewfinder), as wide as
-        // possible while leaving room for the hint, lenses and shutter underneath.
-        val controls = 210.dp
-        val available = (maxHeight - statusBar - topBar - navBar - controls).coerceAtLeast(200.dp)
-        val width = min(maxWidth.value, (available.value * viewAspect).toFloat()).dp
-        val height = (width.value / viewAspect).toFloat().dp
+        // Immersive layout: the image starts at the top of the screen at the photo's exact shape (capture is
+        // cropped to the viewfinder), as wide as the screen. Frosted controls float on top of it, and the
+        // shutter row sits in a dark band at the bottom that the image may run under on tall shapes.
+        val panel = 112.dp
+        val middle = 100.dp // hint, AI progress and lenses above the shutter row
+        val fullHeight = (maxHeight - statusBar - navBar).coerceAtLeast(200.dp)
+        var width = maxWidth
+        var height = (width.value / viewAspect).toFloat().dp
+        if (height > fullHeight) { height = fullHeight; width = (height.value * viewAspect).toFloat().dp }
+        val imageBottom = statusBar + height
+        val panelTop = maxHeight - navBar - panel
+        // How far the floating controls reach into the image, so overlays on it stay clear of them.
+        val topInset = 58.dp
+        val bottomInset = (imageBottom - (panelTop - middle)).coerceAtLeast(0.dp)
+        val imageUnderPanel = imageBottom > panelTop
+        // Center the hint and lenses in any black space under the image, else float them on its bottom edge.
+        val gap = panelTop - imageBottom
+        val middleLift = if (gap > middle) (gap - middle) / 2 else 0.dp
 
-        Column(Modifier.fillMaxSize().padding(top = statusBar, bottom = navBar)) {
-            // Top bar: photo shape on the left; flash, exposure and more on the right. It takes any spare
-            // height, so the image always sits directly on the controls at the bottom of the screen.
-            Row(
-                Modifier.fillMaxWidth().weight(1f).heightIn(min = topBar).padding(start = 12.dp, end = 12.dp, bottom = 6.dp),
-                verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
+        // The image.
+        Box(Modifier.align(Alignment.TopCenter).padding(top = statusBar).size(width, height).clipToBounds().background(Color.Black)) {
+            if (useSony) {
+                SonyViewfinder(app, saved = saved, saving = busy, onOpenSony = onOpenSony, topInset = topInset, bottomInset = bottomInset)
+            } else if (granted && camera.access != CameraController.Access.Unavailable) {
+                Viewfinder(app, showExposure = showExposure, saved = saved, saving = busy, topInset = topInset, bottomInset = bottomInset)
+            } else {
+                PermissionView(denied = asked && !granted, unavailable = camera.access == CameraController.Access.Unavailable,
+                    onRetry = { if (!granted) permission.launch(Manifest.permission.CAMERA) else camera.start(owner, aspect) })
+            }
+            if (blink.value > 0f) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = blink.value)))
+        }
+
+        // Top: photo shape on the left; flash, exposure and more on the right, all frosted over the image.
+        Row(
+            Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(top = statusBar + 10.dp, start = 12.dp, end = 12.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (useSony) {
+                FrostChip(active = false, label = "Sony camera", onClick = onOpenSony) {
+                    Box(Modifier.size(8.dp).clip(CircleShape).background(if (sony.state == SonyRemoteCamera.State.Streaming) Palette.mint else Palette.orange))
+                    Text(if (sony.hasFrame) sony.model else "Sony", color = Palette.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    GlyphIcon(Glyph.Chevron, Palette.muted, 10.dp, rotation = -90f)
+                }
+            } else Box {
+                FrostChip(active = showAspect, label = "Photo shape", onClick = { showAspect = true; showExposure = false }) {
+                    AspectGlyph(settings.aspect, Palette.text)
+                    Text(settings.aspect.label, color = Palette.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                }
+                LumiqMenu(showAspect, onDismiss = { showAspect = false }) {
+                    MenuHeader("Photo shape")
+                    PhotoAspect.entries.forEach { a ->
+                        val selected = a == settings.aspect
+                        MenuRow(a.label, selected = selected, leading = { AspectGlyph(a, if (selected) Palette.accent else Palette.muted) }) {
+                            showAspect = false; aiShot.stop(); settings.updateAspect(a)
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.weight(1f))
+            if (!useSony && camera.hasFlash && !camera.isFront) {
+                val glyph = when (settings.flash) { FlashMode.Off -> Glyph.BoltOff; FlashMode.On -> Glyph.Bolt; FlashMode.Auto -> Glyph.BoltAuto }
+                FrostButton(glyph, "Flash ${settings.flash.label}", if (settings.flash == FlashMode.Off) Palette.text else Palette.yellow) {
+                    settings.updateFlash(FlashMode.entries[(settings.flash.ordinal + 1) % FlashMode.entries.size])
+                }
+            }
+            FrostButton(Glyph.Aperture, "Exposure", if (showExposure) Palette.accent else Palette.text, active = showExposure) {
+                if (useSony) onOpenSony() else { showExposure = !showExposure; showAspect = false }
+            }
+            Box {
+                FrostButton(Glyph.Ellipsis, "More", Palette.text, active = showOptions) { showOptions = true }
+                LumiqMenu(showOptions, onDismiss = { showOptions = false }) {
+                    MenuHeader("Camera")
+                    MenuRow("Phone camera", Glyph.Photo, selected = !useSony) { showOptions = false; aiShot.stop(); app.cameraSource = CameraSource.Phone }
+                    MenuRow("Sony camera", Glyph.Aperture, selected = useSony) {
+                        showOptions = false; aiShot.stop(); app.cameraSource = CameraSource.Sony
+                        if (!sony.isConnected) onOpenSony()
+                    }
+                    MenuDivider()
+                    if (!useSony && camera.hasFrontAndBack) {
+                        MenuRow(if (camera.isFront) "Back camera" else "Front camera", Glyph.Flip) { showOptions = false; aiShot.stop(); camera.flip() }
+                        MenuDivider()
+                    }
+                    MenuRow("Grid", Glyph.Grid, checked = settings.grid) { settings.updateGrid(!settings.grid) }
+                    MenuRow("Level", Glyph.Level, checked = settings.level) { settings.updateLevel(!settings.level) }
+                    MenuRow("Classic live guide", Glyph.Aperture, checked = settings.guide) { settings.updateGuide(!settings.guide) }
+                    MenuDivider()
+                    MenuRow("Settings", Glyph.Sliders) { showOptions = false; onOpenSettings() }
+                }
+            }
+        }
+
+        // Above the shutter row: the hint pill, AI Shot's progress, then the lenses.
+        Column(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(middle)
+                .offset(y = -(navBar + panel + middleLift)).padding(horizontal = 20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.Bottom),
+        ) {
+            HintPill(app)
+            if (aiShot.phase.isLocked) ShotProgress(aiShot)
+            Box(Modifier.height(36.dp), contentAlignment = Alignment.Center) {
                 if (useSony) {
-                    BarChip(active = false, label = "Sony camera", onClick = onOpenSony) {
-                        Box(Modifier.size(8.dp).clip(CircleShape).background(if (sony.state == SonyRemoteCamera.State.Streaming) Palette.mint else Palette.orange))
-                        Text(if (sony.hasFrame) sony.model else "Sony", color = Palette.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                        GlyphIcon(Glyph.Chevron, Palette.muted, 10.dp, rotation = -90f)
-                    }
-                } else Box {
-                    BarChip(active = showAspect, label = "Photo shape", onClick = { showAspect = true; showExposure = false }) {
-                        AspectGlyph(settings.aspect, Palette.text)
-                        Text(settings.aspect.label, color = Palette.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                        GlyphIcon(Glyph.Chevron, Palette.muted, 10.dp, rotation = if (showAspect) 180f else 0f)
-                    }
-                    LumiqMenu(showAspect, onDismiss = { showAspect = false }) {
-                        MenuHeader("Photo shape")
-                        PhotoAspect.entries.forEach { a ->
-                            val selected = a == settings.aspect
-                            MenuRow(a.label, selected = selected, leading = { AspectGlyph(a, if (selected) Palette.accent else Palette.muted) }) {
-                                showAspect = false; aiShot.stop(); settings.updateAspect(a)
-                            }
-                        }
-                    }
-                }
-                Spacer(Modifier.weight(1f))
-                if (!useSony && camera.hasFlash && !camera.isFront) {
-                    val glyph = when (settings.flash) { FlashMode.Off -> Glyph.BoltOff; FlashMode.On -> Glyph.Bolt; FlashMode.Auto -> Glyph.BoltAuto }
-                    ToolbarButton(glyph, "Flash ${settings.flash.label}", if (settings.flash == FlashMode.Off) Palette.text else Palette.yellow) {
-                        settings.updateFlash(FlashMode.entries[(settings.flash.ordinal + 1) % FlashMode.entries.size])
-                    }
-                }
-                BarChip(active = showExposure, label = "Exposure", onClick = { if (useSony) onOpenSony() else { showExposure = !showExposure; showAspect = false } }) {
-                    GlyphIcon(Glyph.Aperture, if (showExposure) Palette.accent else Palette.text, 22.dp)
-                    GlyphIcon(Glyph.Chevron, Palette.muted, 10.dp, rotation = if (showExposure) 180f else 0f)
-                }
-                Box {
-                    ToolbarButton(Glyph.Ellipsis, "More", Palette.text) { showOptions = true }
-                    LumiqMenu(showOptions, onDismiss = { showOptions = false }) {
-                        MenuHeader("Camera")
-                        MenuRow("Phone camera", Glyph.Photo, selected = !useSony) { showOptions = false; aiShot.stop(); app.cameraSource = CameraSource.Phone }
-                        MenuRow("Sony camera", Glyph.Aperture, selected = useSony) {
-                            showOptions = false; aiShot.stop(); app.cameraSource = CameraSource.Sony
-                            if (!sony.isConnected) onOpenSony()
-                        }
-                        MenuDivider()
-                        if (!useSony && camera.hasFrontAndBack) {
-                            MenuRow(if (camera.isFront) "Back camera" else "Front camera", Glyph.Flip) { showOptions = false; aiShot.stop(); camera.flip() }
-                            MenuDivider()
-                        }
-                        MenuRow("Grid", Glyph.Grid, checked = settings.grid) { settings.updateGrid(!settings.grid) }
-                        MenuRow("Level", Glyph.Level, checked = settings.level) { settings.updateLevel(!settings.level) }
-                        MenuRow("Classic live guide", Glyph.Aperture, checked = settings.guide) { settings.updateGuide(!settings.guide) }
-                        MenuDivider()
-                        MenuRow("Settings", Glyph.Sliders) { showOptions = false; onOpenSettings() }
-                    }
-                }
+                    if (sony.hasFrame) FrostSurface { SonyExposureLine(sony) }
+                } else if (camera.isRunning) LensPill(camera)
             }
-            // The image.
-            Box(Modifier.fillMaxWidth().height(height), contentAlignment = Alignment.Center) {
-                // Clip: the live preview scales itself to fill and must never draw over the top bar or the controls.
-                Box(Modifier.size(width, height).clipToBounds().background(Color.Black)) {
-                    if (useSony) {
-                        SonyViewfinder(app, saved = saved, saving = busy, onOpenSony = onOpenSony)
-                    } else if (granted && camera.access != CameraController.Access.Unavailable) {
-                        Viewfinder(app, showExposure = showExposure, saved = saved, saving = busy, topInset = 0.dp, bottomInset = 0.dp)
-                    } else {
-                        PermissionView(denied = asked && !granted, unavailable = camera.access == CameraController.Access.Unavailable,
-                            onRetry = { if (!granted) permission.launch(Manifest.permission.CAMERA) else camera.start(owner, aspect) })
-                    }
-                    if (blink.value > 0f) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = blink.value)))
-                }
-            }
-            // Under the image: hint, lenses, then library · shutter · AI Shot.
-            Column(Modifier.fillMaxWidth().height(controls), horizontalAlignment = Alignment.CenterHorizontally) {
-                FooterLine(app, Modifier.fillMaxWidth().padding(top = 10.dp).heightIn(min = 22.dp).padding(horizontal = 24.dp))
-                Box(Modifier.fillMaxWidth().padding(top = 10.dp).height(44.dp), contentAlignment = Alignment.Center) {
-                    if (useSony) {
-                        if (sony.hasFrame) SonyExposureLine(sony)
-                    } else if (camera.isRunning) LensButtons(camera)
-                }
-                Row(Modifier.fillMaxWidth().padding(top = 14.dp).padding(horizontal = 32.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) { LibraryThumbnail(app, enabled = !busy, onClick = onOpenLibrary) }
-                    ShutterButton(enabled = canShoot, busy = busy, onClick = ::shoot)
-                    Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
-                        Box {
-                            AIShotButton(aiShot.phase, enabled = aiAvailable && !busy, onClick = ::aiShotTapped, onLongClick = { showAIMenu = true })
-                            LumiqMenu(showAIMenu, onDismiss = { showAIMenu = false }) {
-                                if (aiShot.phase.isActive) MenuRow("Exit AI Shot", Glyph.Close) { showAIMenu = false; aiShot.stop(ShotOutcome.Cancelled) }
-                                MenuRow("Classic live guide", Glyph.Aperture, checked = settings.guide) { settings.updateGuide(!settings.guide) }
-                            }
+        }
+
+        // Bottom band: library · shutter · AI Shot.
+        Box(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(panel + navBar)
+                .background(if (imageUnderPanel) Color.Black.copy(alpha = 0.55f) else Color.Transparent)
+                .padding(bottom = navBar),
+        ) {
+            Row(Modifier.fillMaxSize().padding(horizontal = 28.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) { LibraryThumbnail(app, enabled = !busy, onClick = onOpenLibrary) }
+                ShutterButton(enabled = canShoot, busy = busy, ready = aiShot.phase == AIShotModel.Phase.Ready, onClick = ::shoot)
+                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+                    Box {
+                        AIShotButton(aiShot.phase, enabled = aiAvailable && !busy, onClick = ::aiShotTapped, onLongClick = { showAIMenu = true })
+                        LumiqMenu(showAIMenu, onDismiss = { showAIMenu = false }) {
+                            if (aiShot.phase.isActive) MenuRow("Exit AI Shot", Glyph.Close) { showAIMenu = false; aiShot.stop(ShotOutcome.Cancelled) }
+                            MenuRow("Classic live guide", Glyph.Aperture, checked = settings.guide) { settings.updateGuide(!settings.guide) }
                         }
                     }
                 }
@@ -526,11 +550,14 @@ private fun ClassicGuideOverlay(reading: GuideReading?, topInset: Dp) {
     }
 }
 
-/** The single guidance line under the viewfinder: AI Shot status/tip, classic guide, or the idle hint. */
+/** The single guidance line above the lenses, in a frosted pill: AI Shot status/tip, classic guide, or the idle hint. */
 @Composable
-private fun FooterLine(app: AppState, modifier: Modifier) {
+private fun HintPill(app: AppState) {
     val aiShot = app.aiShot
-    Box(modifier, contentAlignment = Alignment.Center) {
+    val sonyOffline = app.cameraSource == CameraSource.Sony && !app.sony.hasFrame
+    val show = aiShot.phase.isActive || app.settings.guide || sonyOffline || app.cameraSource == CameraSource.Sony || app.camera.isRunning
+    if (!show) return
+    FrostSurface(Modifier.animateContentSize()) {
         when {
             aiShot.phase.isActive -> AIShotInstruction(aiShot)
             app.settings.guide -> {
@@ -543,30 +570,43 @@ private fun FooterLine(app: AppState, modifier: Modifier) {
                     )
                 }
             }
-            app.cameraSource == CameraSource.Sony && !app.sony.hasFrame -> Text(
+            sonyOffline -> Text(
                 app.sony.message ?: if (app.sony.state == SonyRemoteCamera.State.Connecting || app.sony.state == SonyRemoteCamera.State.Reconnecting) "Connecting to the Sony…" else "Connect a Sony camera",
                 color = Palette.muted, fontSize = 12.sp, textAlign = TextAlign.Center, maxLines = 2,
             )
-            app.cameraSource == CameraSource.Sony || app.camera.isRunning -> Text("Point at something and tap AI Shot", color = Palette.muted, fontSize = 12.sp, textAlign = TextAlign.Center, maxLines = 1)
+            else -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                LumiqMark(Modifier.size(14.dp), starColor = Palette.accent, bracketColor = Palette.muted)
+                Text("Tap ✦ for an AI shot", color = Palette.text.copy(alpha = 0.8f), fontSize = 12.sp, maxLines = 1)
+            }
         }
+    }
+}
+
+/** How close the view is to the AI's shot: fills as you line it up, gold and full at Ready. */
+@Composable
+private fun ShotProgress(model: AIShotModel) {
+    val ready = model.phase == AIShotModel.Phase.Ready
+    val target = if (ready) 1f else model.closeness
+    val value by animateFloatAsState(target, tween(220), label = "closeness")
+    Box(Modifier.width(120.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = 0.18f))) {
+        Box(Modifier.fillMaxHeight().fillMaxWidth(value).background(if (ready) Palette.yellow else Palette.yellow.copy(alpha = 0.75f)))
     }
 }
 
 @Composable
 private fun SavedBadge() {
-    Row(
-        Modifier.clip(RoundedCornerShape(50)).background(Color(0xE6111118)).border(1.dp, Palette.stroke, RoundedCornerShape(50)).padding(horizontal = 14.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        GlyphIcon(Glyph.Check, Palette.mint, 14.dp)
-        Text("Saved to your library", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+    FrostSurface {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            GlyphIcon(Glyph.Check, Palette.mint, 14.dp)
+            Text("Saved to your library", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        }
     }
 }
 
 @Composable
 private fun ExposureStrip(camera: CameraController) {
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color(0xE6111118)).border(1.dp, Palette.stroke, RoundedCornerShape(20.dp))
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Palette.frost).border(0.5.dp, Palette.frostEdge, RoundedCornerShape(20.dp))
             .padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -588,22 +628,27 @@ private fun ExposureStrip(camera: CameraController) {
     }
 }
 
+/** Lens stops in one frosted pill; the chosen one is white and shows the exact zoom. */
 @Composable
-private fun LensButtons(camera: CameraController) {
+private fun LensPill(camera: CameraController) {
     val stops = camera.zoomStops
     val closest = stops.minByOrNull { abs(it - camera.zoomRatio) } ?: 1.0
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        Modifier.clip(RoundedCornerShape(50)).background(Palette.frost).border(0.5.dp, Palette.frostEdge, RoundedCornerShape(50)).padding(3.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
         stops.forEach { stop ->
             val selected = stop == closest
             Box(
-                Modifier.size(42.dp).clip(CircleShape).background(if (selected) Palette.accent.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.09f))
-                    .clickable { camera.setZoom(stop) },
+                Modifier.height(30.dp).widthIn(min = 38.dp).clip(RoundedCornerShape(50))
+                    .background(if (selected) Palette.text else Color.Transparent)
+                    .clickable(onClickLabel = "Zoom ${zoomLabel(stop)}") { camera.setZoom(stop) }.padding(horizontal = 8.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    zoomLabel(if (selected) camera.zoomRatio else stop),
-                    color = if (selected) Palette.accent else Palette.text.copy(alpha = 0.75f),
-                    fontSize = 13.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                    if (selected) zoomLabel(camera.zoomRatio) else shortZoom(stop),
+                    color = if (selected) Palette.ink else Palette.text.copy(alpha = 0.8f),
+                    fontSize = 12.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                 )
             }
         }
@@ -613,20 +658,39 @@ private fun LensButtons(camera: CameraController) {
 private fun zoomLabel(value: Double): String =
     if (abs(Math.round(value) - value) < 0.04) String.format(Locale.US, "%.0f×", value) else String.format(Locale.US, "%.1f×", value)
 
+/** "0.5" → ".5", "2.0" → "2": the compact labels of the lenses that are not selected. */
+private fun shortZoom(value: Double): String =
+    if (abs(Math.round(value) - value) < 0.04) String.format(Locale.US, "%.0f", value)
+    else String.format(Locale.US, "%.1f", value).removePrefix("0")
+
+/** A frosted surface for text floating on the camera image. */
 @Composable
-private fun ToolbarButton(glyph: Glyph, label: String, tint: Color, onClick: () -> Unit) {
-    Box(Modifier.size(44.dp).clip(CircleShape).clickable(onClickLabel = label, onClick = onClick), contentAlignment = Alignment.Center) {
-        GlyphIcon(glyph, tint, 22.dp)
-    }
+private fun FrostSurface(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    Box(
+        modifier.clip(RoundedCornerShape(50)).background(Palette.frost).border(0.5.dp, Palette.frostEdge, RoundedCornerShape(50))
+            .padding(horizontal = 14.dp, vertical = 7.dp),
+        contentAlignment = Alignment.Center,
+    ) { content() }
 }
 
-/** Top-bar control (photo shape, exposure); tinted while its panel is open. */
+/** Round frosted icon button on the camera image; tinted while its panel or menu is open. */
 @Composable
-private fun BarChip(active: Boolean, label: String, onClick: () -> Unit, content: @Composable RowScope.() -> Unit) {
+private fun FrostButton(glyph: Glyph, label: String, tint: Color, active: Boolean = false, onClick: () -> Unit) {
+    Box(
+        Modifier.size(40.dp).clip(CircleShape).background(if (active) Palette.accentStrong.copy(alpha = 0.55f) else Palette.frost)
+            .border(0.5.dp, Palette.frostEdge, CircleShape).clickable(onClickLabel = label, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { GlyphIcon(glyph, tint, 20.dp) }
+}
+
+/** Frosted pill control on the camera image (photo shape, Sony). */
+@Composable
+private fun FrostChip(active: Boolean, label: String, onClick: () -> Unit, content: @Composable RowScope.() -> Unit) {
     Row(
-        Modifier.height(40.dp).clip(RoundedCornerShape(50)).background(if (active) Palette.accent.copy(alpha = 0.16f) else Color.Transparent)
-            .clickable(onClickLabel = label, onClick = onClick).padding(horizontal = 10.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), content = content,
+        Modifier.height(40.dp).clip(RoundedCornerShape(50)).background(if (active) Palette.accentStrong.copy(alpha = 0.55f) else Palette.frost)
+            .border(0.5.dp, Palette.frostEdge, RoundedCornerShape(50))
+            .clickable(onClickLabel = label, onClick = onClick).padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp), content = content,
     )
 }
 
@@ -641,59 +705,57 @@ private fun AspectGlyph(aspect: PhotoAspect, tint: Color) {
 }
 
 @Composable
-private fun ShutterButton(enabled: Boolean, busy: Boolean, onClick: () -> Unit) {
+private fun ShutterButton(enabled: Boolean, busy: Boolean, ready: Boolean, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(if (pressed) 0.88f else 1f, spring(dampingRatio = 0.55f, stiffness = 600f), label = "shutter")
+    // The ring turns gold when AI Shot's shot is lined up.
+    val ring by animateColorAsState(if (ready) Palette.yellow else Color.White, tween(250), label = "ring")
     Box(
-        Modifier.size(84.dp).clip(CircleShape)
+        Modifier.size(80.dp).clip(CircleShape)
             .clickable(interaction, indication = null, enabled = enabled, onClickLabel = "Take photo", onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         val alpha = if (enabled || busy) 1f else 0.4f
-        Canvas(Modifier.size(80.dp)) {
-            drawCircle(Color.White.copy(alpha = alpha), size.minDimension / 2 - 2.dp.toPx(), style = Stroke(4.dp.toPx()))
-            drawCircle(Color.White.copy(alpha = alpha), 31.dp.toPx() * scale)
+        Canvas(Modifier.size(76.dp)) {
+            drawCircle(ring.copy(alpha = alpha), size.minDimension / 2 - 2.dp.toPx(), style = Stroke(if (ready) 4.5.dp.toPx() else 3.5.dp.toPx()))
+            drawCircle(Color.White.copy(alpha = alpha), 29.dp.toPx() * scale)
         }
         if (busy) CircularProgressIndicator(Modifier.size(24.dp), color = Palette.accentStrong, strokeWidth = 2.dp)
     }
 }
 
-/** AI Shot (one tap). While finding: ✕ cancels. Once a shot is marked: ↻ finds a new one. Long press for more. */
+/** AI Shot (one tap) as a round ✦ button. While finding: ✕ cancels. Once a shot is marked: ↻ finds a new one. Long press for more. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun AIShotButton(phase: AIShotModel.Phase, enabled: Boolean, onClick: () -> Unit, onLongClick: () -> Unit) {
     val searching = phase == AIShotModel.Phase.Finding || phase == AIShotModel.Phase.Aiming || phase == AIShotModel.Phase.Zooming
-    Column(
-        Modifier.clip(RoundedCornerShape(16.dp)).combinedClickable(enabled = enabled, onClickLabel = "AI Shot", onClick = onClick, onLongClick = onLongClick)
-            .padding(4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        val spin = rememberInfiniteTransition(label = "finding")
-        val angle by spin.animateFloat(0f, 360f, infiniteRepeatable(tween(1100, easing = LinearEasing)), label = "angle")
-        Box(
-            Modifier.size(54.dp)
-                .drawWithContent {
-                    drawContent()
-                    if (phase == AIShotModel.Phase.Finding) {
-                        drawArc(Palette.accent, angle, 90f, false, style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round))
-                    }
+    val idle = phase == AIShotModel.Phase.Idle
+    val spin = rememberInfiniteTransition(label = "finding")
+    val angle by spin.animateFloat(0f, 360f, infiniteRepeatable(tween(1100, easing = LinearEasing)), label = "angle")
+    Box(
+        Modifier.size(56.dp)
+            .drawWithContent {
+                drawContent()
+                if (phase == AIShotModel.Phase.Finding) {
+                    drawArc(Palette.accent, angle, 90f, false, style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round))
                 }
-                .clip(CircleShape)
-                .then(if (phase == AIShotModel.Phase.Idle) Modifier.background(Palette.irisGradient) else Modifier.background(Palette.glass))
-                .border(1.dp, if (phase == AIShotModel.Phase.Idle) Color.White.copy(alpha = 0.18f) else Palette.stroke, CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            when {
-                phase == AIShotModel.Phase.Idle -> LumiqMark(Modifier.size(28.dp), starColor = Color.White, bracketColor = Color.White)
-                searching -> GlyphIcon(Glyph.Close, Palette.text, 18.dp)
-                else -> GlyphIcon(Glyph.Rescan, Palette.accent, 21.dp)
             }
+            .clip(CircleShape)
+            .then(if (idle) Modifier.background(Palette.irisGradient) else Modifier.background(Palette.frost))
+            .border(if (idle) 1.5.dp else 0.5.dp, if (idle) Palette.accent.copy(alpha = 0.8f) else Palette.frostEdge, CircleShape)
+            .combinedClickable(
+                enabled = enabled, onClickLabel = when { idle -> "AI Shot"; searching -> "Cancel AI Shot"; else -> "Find a new shot" },
+                onClick = onClick, onLongClick = onLongClick,
+            )
+            .alpha(if (enabled) 1f else 0.5f),
+        contentAlignment = Alignment.Center,
+    ) {
+        when {
+            idle -> LumiqMark(Modifier.size(28.dp), starColor = Color.White, bracketColor = Color.White)
+            searching -> GlyphIcon(Glyph.Close, Palette.text, 20.dp)
+            else -> GlyphIcon(Glyph.Rescan, Palette.accent, 22.dp)
         }
-        Text(
-            when { phase == AIShotModel.Phase.Idle -> "AI Shot"; searching -> "Cancel"; else -> "New shot" },
-            color = if (enabled) Palette.text.copy(alpha = 0.85f) else Palette.muted, fontSize = 12.sp, fontWeight = FontWeight.Medium,
-        )
     }
 }
 
@@ -751,7 +813,7 @@ enum class CameraSource { Phone, Sony }
 
 /** The Sony's live view, with the same AI Shot, grid and level overlays as the phone camera. */
 @Composable
-private fun SonyViewfinder(app: AppState, saved: Boolean, saving: Boolean, onOpenSony: () -> Unit) {
+private fun SonyViewfinder(app: AppState, saved: Boolean, saving: Boolean, onOpenSony: () -> Unit, topInset: Dp = 0.dp, bottomInset: Dp = 0.dp) {
     val sony = app.sony
     val aiShot = app.aiShot
     val settings = app.settings
@@ -771,7 +833,7 @@ private fun SonyViewfinder(app: AppState, saved: Boolean, saving: Boolean, onOpe
             if (settings.grid || aiShot.phase.isActive) GridOverlay()
             val tilt = rememberDeviceTilt(settings.level || aiShot.phase.isActive)
             if (settings.level && !aiShot.phase.isActive) LevelOverlay(tilt)
-            if (aiShot.phase.isActive) AIShotOverlay(aiShot, tilt)
+            if (aiShot.phase.isActive) AIShotOverlay(aiShot, tilt, topInset = topInset)
             focusPoint?.let { p ->
                 Canvas(Modifier.fillMaxSize()) {
                     val s = 64.dp.toPx()
@@ -797,7 +859,7 @@ private fun SonyViewfinder(app: AppState, saved: Boolean, saving: Boolean, onOpe
                 }
             }
         }
-        AnimatedVisibility(saved, Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp), enter = fadeIn(), exit = fadeOut()) { SavedBadge() }
+        AnimatedVisibility(saved, Modifier.align(Alignment.BottomCenter).padding(bottom = bottomInset + 12.dp), enter = fadeIn(), exit = fadeOut()) { SavedBadge() }
     }
 }
 

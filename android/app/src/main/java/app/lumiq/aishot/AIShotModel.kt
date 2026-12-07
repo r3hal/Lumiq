@@ -75,6 +75,8 @@ class AIShotModel(private val config: AIShotConfig, private val haptics: Haptics
      * shakes. When you drift clearly off, it follows the shot again so you can see where to aim.
      */
     var targetPinned by mutableStateOf(false); private set
+    /** 0 to 1: how close the view is to the shot while aiming (shown as a progress bar). */
+    var closeness by mutableStateOf(0f); private set
 
     private val scope: CoroutineScope = MainScope()
     private val service = AIShotService(config)
@@ -120,7 +122,7 @@ class AIShotModel(private val config: AIShotConfig, private val haptics: Haptics
         camera.setAIShotTracker(tracker)
         phase = Phase.Finding
         instruction = "Finding your shot…"
-        suggestion = null; frame = null; direction = null
+        suggestion = null; frame = null; direction = null; closeness = 0f
         haptics.soft()
         val zoom = camera.zoom
         val minimum = camera.minimumZoom
@@ -225,6 +227,7 @@ class AIShotModel(private val config: AIShotConfig, private val haptics: Haptics
         val dy = smoothed.midY - 0.5
         val offset = max(abs(dx), abs(dy))
         val needsZoom = s.zoom / max(0.01, camera.zoom) > 1.1 && camera.zoom < camera.maximumZoom - 0.05
+        closeness = ((1.0 - min(1.0, offset / 0.4)) * (if (needsZoom && !zoomRequested) 0.85 else 1.0)).toFloat()
 
         // Zoom scales the remaining offset by the zoom ratio, so only zoom once it stays
         // centered afterwards (otherwise the target jumps back off-center, as seen on device).
