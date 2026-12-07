@@ -119,6 +119,12 @@ import app.lumiq.aishot.LevelMath
 import app.lumiq.aishot.ShotOutcome
 import app.lumiq.aishot.AIShotOverlay
 import app.lumiq.aishot.drawPlus
+import app.lumiq.aishot.SettingsAdvice
+import androidx.compose.ui.text.style.TextOverflow
+import app.lumiq.aishot.SettingsAdviceLogic
+import app.lumiq.aishot.ShotIntent
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import app.lumiq.settings.FlashMode
 import app.lumiq.settings.PhotoAspect
 import app.lumiq.ui.Glyph
@@ -840,6 +846,21 @@ private fun SonyViewfinder(app: AppState, saved: Boolean, saving: Boolean, onOpe
                     drawRect(Palette.yellow, Offset(p.x - s / 2, p.y - s / 2), Size(s, s), style = Stroke(1.5.dp.toPx()))
                 }
             }
+            // AI Shot on the Sony also recommends camera settings for what you are shooting.
+            val advice = aiShot.suggestion?.advice
+            LaunchedEffect(aiShot.suggestion) { sony.clearAdviceResult() }
+            if (aiShot.phase.isLocked && advice != null) {
+                SonyAdviceCard(
+                    advice, sony,
+                    Modifier.align(Alignment.TopCenter).padding(top = topInset + 52.dp, start = 16.dp, end = 16.dp),
+                )
+            }
+            if (aiShot.phase == AIShotModel.Phase.Idle && !saving) {
+                IntentChips(
+                    aiShot.intent, { aiShot.intent = it },
+                    Modifier.align(Alignment.BottomCenter).padding(bottom = bottomInset + 10.dp),
+                )
+            }
         } else {
             Column(Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                 val connecting = sony.state == SonyRemoteCamera.State.Connecting || sony.state == SonyRemoteCamera.State.Reconnecting
@@ -860,6 +881,82 @@ private fun SonyViewfinder(app: AppState, saved: Boolean, saving: Boolean, onOpe
             }
         }
         AnimatedVisibility(saved, Modifier.align(Alignment.BottomCenter).padding(bottom = bottomInset + 12.dp), enter = fadeIn(), exit = fadeOut()) { SavedBadge() }
+    }
+}
+
+/** "What are you shooting?" for the Sony: AI Shot recommends settings for the chosen kind of photo. */
+@Composable
+private fun IntentChips(selected: ShotIntent, onSelect: (ShotIntent) -> Unit, modifier: Modifier = Modifier) {
+    Row(
+        modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        for (intent in ShotIntent.entries) {
+            val active = intent == selected
+            Box(
+                Modifier.height(32.dp).clip(RoundedCornerShape(50))
+                    .background(if (active) Palette.accentStrong.copy(alpha = 0.75f) else Palette.frost)
+                    .border(0.5.dp, if (active) Palette.accent else Palette.frostEdge, RoundedCornerShape(50))
+                    .clickable(onClickLabel = "Shooting ${intent.label}") { onSelect(intent) }.padding(horizontal = 12.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(intent.label, color = if (active) Color.White else Palette.text, fontSize = 13.sp, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium)
+            }
+        }
+    }
+}
+
+/** AI Shot's recommended Sony settings, with one tap to set them on the camera. */
+@Composable
+private fun SonyAdviceCard(advice: SettingsAdvice, sony: SonyRemoteCamera, modifier: Modifier = Modifier) {
+    var hidden by remember(advice) { mutableStateOf(false) }
+    if (hidden) return
+    val shape = RoundedCornerShape(18.dp)
+    Column(
+        modifier.widthIn(max = 380.dp).fillMaxWidth().clip(shape).background(Palette.frost).border(0.5.dp, Palette.frostEdge, shape)
+            .padding(start = 14.dp, end = 6.dp, top = 8.dp, bottom = 12.dp).animateContentSize(),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "Settings for ${if (advice.scene == "general") "this shot" else advice.scene}",
+                color = Palette.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f),
+            )
+            Box(Modifier.size(32.dp).clip(CircleShape).clickable(onClickLabel = "Hide settings") { hidden = true }, contentAlignment = Alignment.Center) {
+                GlyphIcon(Glyph.Close, Palette.muted, 14.dp)
+            }
+        }
+        Column(Modifier.padding(end = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (advice.changes.isEmpty()) {
+                Text("Your settings already suit this shot.", color = Palette.muted, fontSize = 13.sp)
+            } else {
+                Text(advice.changes.joinToString("  ·  ") { it.label }, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            }
+            if (advice.why.isNotEmpty()) Text(advice.why, color = Palette.muted, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            advice.modeHint?.let { letter ->
+                Text(
+                    "Turn the mode dial to $letter (${SettingsAdviceLogic.modeName(letter)}) for full control.",
+                    color = Palette.orange, fontSize = 12.sp, fontWeight = FontWeight.Medium,
+                )
+            }
+            if (advice.changes.isNotEmpty()) {
+                val result = sony.adviceResult
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Box(
+                        Modifier.height(34.dp).clip(RoundedCornerShape(50)).background(Palette.irisGradient)
+                            .clickable(enabled = !sony.applyingAdvice, onClickLabel = "Apply settings") { sony.applyAdvice(advice) }
+                            .padding(horizontal = 16.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (sony.applyingAdvice) CircularProgressIndicator(Modifier.size(16.dp), color = Color.White, strokeWidth = 2.dp)
+                        else Text(if (result == null) "Apply" else "Apply again", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                    result?.let {
+                        Text(it, color = if (it == "Settings applied") Palette.mint else Palette.orange, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 2)
+                    }
+                }
+            }
+        }
     }
 }
 

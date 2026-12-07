@@ -51,6 +51,12 @@ final class SonyRemoteCamera: ObservableObject {
     @Published var host = SonyEndpoint.initialHost(previous: UserDefaults.standard.string(forKey:"sony.lastCameraHost"))
     var discoveredDescriptorURL:URL?
     var onImage: ((CGImage)->Void)?
+    /// AI Shot's tracker, fed with every decoded live-view frame while AI Shot runs on the Sony.
+    fileprivate var aiShotTracker: AIShotTracker?
+    /// True while AI Shot's recommended settings are being set.
+    @Published private(set) var applyingAdvice = false
+    /// The result of the last `applyAdvice`, for the advice card.
+    @Published private(set) var adviceResult: String?
     private var deliveredFrames = 0
     private var lastFramePublication: TimeInterval = -.infinity
     private var client: SonyAPIClient?
@@ -202,7 +208,7 @@ final class SonyRemoteCamera: ObservableObject {
             }
             // Reuse already-decoded native pixels. Analysis has independent
             // one-in-flight admission and cannot delay the preview surface.
-            if !self.isCapturing { self.onImage?(decoded.image) }
+            if !self.isCapturing { self.onImage?(decoded.image); self.aiShotTracker?.ingest(decoded.image) }
         }, onDiagnostics: { [weak self] detail, fps in
             Task { @MainActor in
                 guard let self, current == self.generation else { return }
@@ -395,6 +401,29 @@ final class SonyRemoteCamera: ObservableObject {
         settingTasks[setting] = operation; commandTail = operation
         return true
     }
+    /// Sets AI Shot's recommended settings one after another (each confirmed by the camera before the next).
+    func applyAdvice(_ advice:SettingsAdvice) {
+        guard !applyingAdvice, !advice.changes.isEmpty else { return }
+        applyingAdvice = true; adviceResult = nil
+        Task { @MainActor in
+            var applied = 0
+            for change in advice.changes {
+                guard let value = SonyAdvice.value(remote:remote,change:change) else { continue }
+                let setting = SonyAdvice.setting(change.setting)
+                guard self.change(setting,to:value) else { continue }
+                await settingTasks[setting]?.value
+                let now = remote.settings[setting]?.current
+                if now == value || SonyAdvice.currentToken(now) == change.to { applied += 1 }
+            }
+            applyingAdvice = false
+            switch applied {
+            case advice.changes.count: adviceResult = "Settings applied"
+            case 0: adviceResult = "The camera did not take these settings"
+            default: adviceResult = "(applied) of (advice.changes.count) settings applied"
+            }
+        }
+    }
+    func clearAdviceResult() { adviceResult = nil }
     func triggerAutofocus() {
         guard canTriggerAF,let api = client else { return }
         interruptBackgroundRead()
@@ -548,4 +577,17 @@ private final class SonyStreamReceiver: NSObject, URLSessionDataDelegate {
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) { close(); onEnd(error) }
     func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
                     newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) { completionHandler(nil) }
+}
+
+/// AI Shot on the Sony picture: no remote zoom (zoom on the lens), frames and tracking from live view.
+extension SonyRemoteCamera: AIShotCamera {
+    var zoom: Double { 1 }
+    var minimumZoom: Double { 1 }
+    var maximumZoom: Double { 1 }
+    var zoomsByHand: Bool { true }
+    func setZoom(_ value:Double) {}
+    func attachAIShot(_ tracker:AIShotTracker?) { aiShotTracker = tracker }
+    func settingsContext(for intent:ShotIntent) -> SettingsContext? {
+        isConnected ? SonyAdvice.context(remote:remote,pending:pendingSettings,intent:intent) : nil
+    }
 }

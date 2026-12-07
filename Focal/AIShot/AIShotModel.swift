@@ -1,6 +1,28 @@
 import SwiftUI
 import UIKit
 
+/// What AI Shot needs from a camera: the iPhone camera or a Sony's live view.
+@MainActor protocol AIShotCamera: AnyObject {
+    var zoom: Double { get }
+    var minimumZoom: Double { get }
+    var maximumZoom: Double { get }
+    /// True when the app cannot zoom this camera and the photographer zooms the lens by hand (a Sony over Wi-Fi).
+    var zoomsByHand: Bool { get }
+    func setZoom(_ value:Double)
+    /// Feeds live frames to the tracker (nil detaches it).
+    func attachAIShot(_ tracker:AIShotTracker?)
+    /// The settings the AI may recommend for `intent`; nil when the app cannot set this camera's exposure.
+    func settingsContext(for intent:ShotIntent) -> SettingsContext?
+}
+
+extension CameraController: AIShotCamera {
+    var zoomsByHand: Bool { false }
+    func attachAIShot(_ tracker:AIShotTracker?) {
+        if let tracker { setAIShotFrameHandler { tracker.ingest($0) } } else { setAIShotFrameHandler(nil) }
+    }
+    func settingsContext(for intent:ShotIntent) -> SettingsContext? { nil }
+}
+
 /// Framed-style one-tap AI shot:
 /// tap ✦ → "Finding your shot…" → one AI pick (subject, tip, frame) →
 /// a tracked target box → center it → automatic zoom → "Ready".
@@ -20,9 +42,11 @@ import UIKit
     @Published private(set) var instruction = ""
     /// Unit direction the camera should move (x right, y down) while aiming.
     @Published private(set) var direction: CGVector?
+    /// What the photographer wants to shoot; sets the camera-settings advice (Sony).
+    @Published var intent: ShotIntent = .auto
 
     private let tracker = AIShotTracker()
-    private weak var camera: CameraController?
+    private weak var camera: AIShotCamera?
     private var previewAspect = 0.75
     private var mirrored = false
     private var task: Task<Void,Never>?
@@ -34,6 +58,9 @@ import UIKit
     private var lowConfidenceSince: TimeInterval?
     private var centeredSince: TimeInterval?
     private var lastGuidanceChange: TimeInterval = 0
+
+    /// How far a hand-zoomed lens (Sony) is assumed to zoom in from where it is.
+    static let handZoomLimit = 4.0
 
     // Tunables
     private let readyEnter = 0.045, readyExit = 0.085, zoomWhenWithin = 0.12, readyHold = 0.35
@@ -47,15 +74,16 @@ import UIKit
 
     // MARK: Public
 
-    func start(camera:CameraController,previewAspect:Double,mirrored:Bool) {
+    func start(camera:AIShotCamera,previewAspect:Double,mirrored:Bool) {
         cancelWork()
         self.camera = camera; self.previewAspect = previewAspect; self.mirrored = mirrored
         guard AIShotConfiguration.isConfigured else { fail(AIShotError.notConfigured.message); return }
-        let handlerTracker = tracker
-        camera.setAIShotFrameHandler { handlerTracker.ingest($0) }
+        camera.attachAIShot(tracker)
         phase = .finding; instruction = "Finding your shot…"; suggestion = nil; frame = nil; direction = nil
         UIImpactFeedbackGenerator(style:.soft).impactOccurred()
-        let request = (zoom:camera.zoom,minimum:camera.minimumZoom,maximum:min(camera.maximumZoom,6))
+        let byHand = camera.zoomsByHand
+        let request = (zoom:camera.zoom,minimum:camera.minimumZoom,maximum:byHand ? camera.zoom*Self.handZoomLimit : min(camera.maximumZoom,6))
+        let settings = camera.settingsContext(for:intent)
         task = Task { [weak self] in
             guard let self else { return }
             guard let buffer = await self.tracker.nextFrame() else { self.fail(AIShotError.noFrame.message); return }
@@ -64,7 +92,7 @@ import UIKit
             guard let jpeg = self.tracker.jpeg(buffer,projection:projection) else { self.fail(AIShotError.noFrame.message); return }
             do {
                 let suggestion = try await AIShotService.suggest(.init(jpeg:jpeg,aspect:previewAspect,zoom:request.zoom,
-                    minimumZoom:request.minimum,maximumZoom:max(request.zoom,request.maximum)))
+                    minimumZoom:request.minimum,maximumZoom:max(request.zoom,request.maximum),zoomsByHand:byHand,settings:settings))
                 try Task.checkCancellation()
                 self.lock(suggestion,reference:buffer,projection:projection,zoom:request.zoom)
             } catch is CancellationError {
@@ -78,7 +106,7 @@ import UIKit
     /// Leaves AI Shot completely (classic guidance may resume).
     func stop() {
         cancelWork()
-        camera?.setAIShotFrameHandler(nil)
+        camera?.attachAIShot(nil)
         phase = .idle; suggestion = nil; frame = nil; instruction = ""; direction = nil
     }
 
@@ -165,6 +193,14 @@ import UIKit
             if now-(centeredSince ?? now) >= readyHold {
                 phase = .ready; instruction = suggestion.tip; direction = nil
                 UIImpactFeedbackGenerator(style:.medium).impactOccurred()
+                let handZoom = suggestion.zoom/max(0.01,camera.zoom)
+                if camera.zoomsByHand && handZoom > 1.1 {
+                    // Centered; the rest is the lens zoom, which changes the picture under the tracker.
+                    // Keep Ready and the AI's crop until the photo is taken instead of losing the target.
+                    let tip = suggestion.tip.isEmpty ? "then shoot." : suggestion.tip
+                    instruction = "Zoom the lens in about (String(format:"%.1f",handZoom))×. (tip)"
+                    tracker.stop(); token = -1
+                }
             }
         } else { centeredSince = nil }
 
@@ -183,7 +219,7 @@ import UIKit
 
     private func fail(_ message:String) {
         tracker.stop(); token = -1
-        camera?.setAIShotFrameHandler(nil) // Rescan re-attaches it.
+        camera?.attachAIShot(nil) // Rescan re-attaches it.
         phase = .failed(message); instruction = message; direction = nil; frame = nil
         UINotificationFeedbackGenerator().notificationOccurred(.warning)
     }

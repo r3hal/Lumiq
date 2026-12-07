@@ -34,6 +34,8 @@ interface AIShotCamera {
     suspend fun snapshot(): CameraSnapshot?
     /** Attaches the tracker to the analysis stream (null detaches it). */
     fun setAIShotTracker(tracker: AIShotTracker?)
+    /** The settings the AI may recommend for [intent]; null when the app cannot set this camera's exposure. */
+    fun settingsContext(intent: ShotIntent): SettingsContext? = null
 }
 
 class CameraSnapshot(val jpeg: ByteArray, val luma: LumaFrame)
@@ -77,6 +79,8 @@ class AIShotModel(private val config: AIShotConfig, private val haptics: Haptics
     var targetPinned by mutableStateOf(false); private set
     /** 0 to 1: how close the view is to the shot while aiming (shown as a progress bar). */
     var closeness by mutableStateOf(0f); private set
+    /** What the photographer wants to shoot; sets the camera-settings advice (Sony). */
+    var intent by mutableStateOf(ShotIntent.Auto)
 
     private val scope: CoroutineScope = MainScope()
     private val service = AIShotService(config)
@@ -130,7 +134,7 @@ class AIShotModel(private val config: AIShotConfig, private val haptics: Haptics
         job = scope.launch {
             try {
                 val snapshot = camera.snapshot() ?: run { fail(AIShotError.NoFrame.userMessage); return@launch }
-                val request = AIShotRequest(snapshot.jpeg, previewAspect, zoom, minimum, max(zoom, maximum), learning?.guidance.orEmpty(), camera.zoomsByHand)
+                val request = AIShotRequest(snapshot.jpeg, previewAspect, zoom, minimum, max(zoom, maximum), learning?.guidance.orEmpty(), camera.zoomsByHand, camera.settingsContext(intent))
                 startZoom = zoom; aspect = previewAspect
                 val result = withContext(Dispatchers.IO) { service.suggest(request) }
                 ensureActive()
