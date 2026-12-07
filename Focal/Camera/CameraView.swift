@@ -3,6 +3,7 @@ import SwiftUI
 struct CameraView: View {
     @StateObject private var camera = CameraController()
     @StateObject private var sony = SonyRemoteCamera()
+    @StateObject private var sonyAIShot = SonyAIShotCamera()
     @StateObject private var guidancePresenter = GuidanceCardPresenter()
     @StateObject private var aiShot = AIShotModel()
     @State private var showAIShotSettings = false
@@ -164,7 +165,9 @@ struct CameraView: View {
         visible = true
         camera.setPreviewPixelWidth(Double(UIScreen.main.bounds.width * UIScreen.main.scale))
         let analyzer = camera
-        sony.onImage = { [weak analyzer] in analyzer?.analyzeExternalFrame($0) }
+        sonyAIShot.sony = sony
+        let aiShotFrames = sonyAIShot
+        sony.onImage = { [weak analyzer] in analyzer?.analyzeExternalFrame($0); aiShotFrames.ingest($0) }
         camera.setAnalysisSource(source)
         camera.setSubjectThreshold(settings.subjectThreshold)
         camera.setHoldDuration(settings.holdDuration)
@@ -323,7 +326,7 @@ struct CameraView: View {
             coachOverlay
             // AI Shot on the Sony also recommends camera settings for what you are shooting.
             if source == .sony, aiShot.phase.isLocked, let advice = aiShot.suggestion?.advice {
-                SonyAdviceCard(advice:advice,sony:sony)
+                SonyAdviceCard(advice:advice,sony:sonyAIShot)
                     .padding(.top,52).padding(.horizontal,16)
                     .frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.top)
             }
@@ -704,7 +707,7 @@ struct CameraView: View {
     private func aiShotTapped() {
         if [.finding,.aiming,.zooming].contains(aiShot.phase) { aiShot.stop(); return }
         guard AIShotConfiguration.isConfigured else { showAIShotSettings = true; return }
-        if source == .sony { aiShot.start(camera:sony,previewAspect:viewfinderAspect,mirrored:false) }
+        if source == .sony { aiShot.start(camera:sonyAIShot,previewAspect:viewfinderAspect,mirrored:false) }
         else { aiShot.start(camera:camera,previewAspect:viewfinderAspect,mirrored:camera.isFrontCamera) }
     }
 

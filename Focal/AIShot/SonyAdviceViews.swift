@@ -29,7 +29,7 @@ struct ShotIntentPicker: View {
 /// AI Shot's recommended Sony settings, with one tap to set them on the camera.
 struct SonyAdviceCard: View {
     let advice: SettingsAdvice
-    @ObservedObject var sony: SonyRemoteCamera
+    @ObservedObject var sony: SonyAIShotCamera
     @State private var hidden = false
 
     var body: some View {
