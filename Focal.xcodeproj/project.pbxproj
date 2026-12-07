@@ -55,6 +55,46 @@
 			"isa" = "PBXBuildFile";
 			"fileRef" = "6E837ABC668FE96283F0EEFE";
 		};
+		"D221409532E04566134E107B" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "Focal/AIShot/SettingsAdvice.swift";
+			"sourceTree" = "SOURCE_ROOT";
+		};
+		"9C7F5D0E5745161F1878005E" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "D221409532E04566134E107B";
+		};
+		"3C7669B47EE3C30B97EEC08B" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "Focal/AIShot/SonyAIShotCamera.swift";
+			"sourceTree" = "SOURCE_ROOT";
+		};
+		"B994ADECD6D3926FC33765A7" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "3C7669B47EE3C30B97EEC08B";
+		};
+		"E4AC16057C8ACF2915BF3C56" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "Focal/AIShot/SonyAdvice.swift";
+			"sourceTree" = "SOURCE_ROOT";
+		};
+		"B0BD8EE83FEFD57BCD7EF557" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "E4AC16057C8ACF2915BF3C56";
+		};
+		"45FC56DD8C8C72E57DA361B5" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "Focal/AIShot/SonyAdviceViews.swift";
+			"sourceTree" = "SOURCE_ROOT";
+		};
+		"503685FD406FDA053170F536" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "45FC56DD8C8C72E57DA361B5";
+		};
 		"E65E89DC998345EFC0936DA5" = {
 			"isa" = "PBXFileReference";
 			"lastKnownFileType" = "sourcecode.swift";
@@ -1505,6 +1545,16 @@
 			"isa" = "PBXBuildFile";
 			"fileRef" = "984F8355909113E00611AC0A";
 		};
+		"D8CBA89F471C3221631B3635" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "FocalTests/SettingsAdviceTests.swift";
+			"sourceTree" = "SOURCE_ROOT";
+		};
+		"935D2B68B64762BA32D6C488" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "D8CBA89F471C3221631B3635";
+		};
 		"CB130A0BAEA78E822823920B" = {
 			"isa" = "PBXFileReference";
 			"lastKnownFileType" = "sourcecode.swift";
@@ -1682,6 +1732,10 @@
 				"F5DE3733750D5B532EF80E2A",
 				"E3ABC065AFCA92DE02385D64",
 				"6E837ABC668FE96283F0EEFE",
+				"D221409532E04566134E107B",
+				"3C7669B47EE3C30B97EEC08B",
+				"E4AC16057C8ACF2915BF3C56",
+				"45FC56DD8C8C72E57DA361B5",
 				"E65E89DC998345EFC0936DA5",
 				"66A28359D566B3F834A7B732",
 				"9AAEF2D33ECC35F648A5E647",
@@ -1846,6 +1900,7 @@
 				"655B6EFAC6953DE140E27C20",
 				"F9E4C14DAC2022A5944D6D5B",
 				"984F8355909113E00611AC0A",
+				"D8CBA89F471C3221631B3635",
 				"CB130A0BAEA78E822823920B",
 				"8335DB598771E8F2D188ACED",
 				"47D767AB5FD4105EC2317932",
@@ -1949,6 +2004,10 @@
 				"82571F1AC6CA086524647CDC",
 				"F211E0B071F96DEF2A990E6E",
 				"9EE2EC93EC0D6396C8BD34E9",
+				"9C7F5D0E5745161F1878005E",
+				"B994ADECD6D3926FC33765A7",
+				"B0BD8EE83FEFD57BCD7EF557",
+				"503685FD406FDA053170F536",
 				"103FCE78DB163C697D9F5AFB",
 				"CAA1313E8308CECDD09CD5AC",
 				"0A568169E49987AB769EA812",
@@ -2194,6 +2253,7 @@
 				"618E321AF19AB00E158A3F7C",
 				"8D384A98D03E7E60A3E474EC",
 				"698F8A6A4C799CD25E5E3BF8",
+				"935D2B68B64762BA32D6C488",
 				"B0171AF908C5E1C58C3316C8",
 				"20FC2453DA3C83E273106AE7",
 				"E431C5C8ACB24B4668AFAC9E",

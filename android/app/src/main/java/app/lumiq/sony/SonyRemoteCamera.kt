@@ -14,6 +14,9 @@ import app.lumiq.aishot.AIShotCamera
 import app.lumiq.aishot.AIShotTracker
 import app.lumiq.aishot.CameraSnapshot
 import app.lumiq.aishot.LumaFrame
+import app.lumiq.aishot.SettingsAdvice
+import app.lumiq.aishot.SettingsContext
+import app.lumiq.aishot.ShotIntent
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -403,28 +406,64 @@ class SonyRemoteCamera(context: Context) {
     // region Commands
 
     fun change(setting: SonyRemoteSetting, value: SonySettingValue) {
-        if (settingDisabledReason(setting) != null) return
-        val api = client ?: return
+        if (settingDisabledReason(setting) != null || client == null) return
+        scope.launch { write(setting, value) }
+    }
+
+    /** Sets one value and waits for the camera to confirm it; false when it was not set. */
+    private suspend fun write(setting: SonyRemoteSetting, value: SonySettingValue): Boolean {
+        if (settingDisabledReason(setting) != null) return false
+        val api = client ?: return false
         val current = generation
         interruptBackgroundRead(); pendingSettings += setting; controlFeedback = null
+        try {
+            val feedback = withContext(Dispatchers.IO) {
+                SonySettingWorkflow.change(setting, value, { m, p, t -> if (current != generation) throw SonyCancelled(); api.call(m, p, t) }, { current == generation })
+            }
+            if (current != generation) return false
+            remote = remote.merge(setting, feedback)
+            controlFeedback = "${setting.title} confirmed by the camera: ${feedback.current?.label ?: "—"}"
+            return true
+        } catch (e: SonyCancelled) {
+            return false
+        } catch (e: Exception) {
+            if (current != generation) return false
+            remote = remote.writeFailed(setting, e)
+            controlFeedback = e.message
+            return false
+        } finally {
+            if (current == generation) { pendingSettings -= setting; refreshRequested = true }
+        }
+    }
+
+    /** True while AI Shot's recommended settings are being set. */
+    var applyingAdvice by mutableStateOf(false); private set
+    /** The result of the last [applyAdvice], for the advice card. */
+    var adviceResult by mutableStateOf<String?>(null); private set
+
+    /** Sets AI Shot's recommended settings one after another (each confirmed by the camera before the next). */
+    fun applyAdvice(advice: SettingsAdvice) {
+        if (applyingAdvice || advice.changes.isEmpty()) return
+        applyingAdvice = true; adviceResult = null
         scope.launch {
+            var applied = 0
             try {
-                val feedback = withContext(Dispatchers.IO) {
-                    SonySettingWorkflow.change(setting, value, { m, p, t -> if (current != generation) throw SonyCancelled(); api.call(m, p, t) }, { current == generation })
+                for (change in advice.changes) {
+                    val value = SonyAdvice.value(remote, change) ?: continue
+                    if (write(SonyAdvice.setting(change.setting), value)) applied++
                 }
-                if (current != generation) return@launch
-                remote = remote.merge(setting, feedback)
-                controlFeedback = "${setting.title} confirmed by the camera: ${feedback.current?.label ?: "—"}"
-            } catch (e: SonyCancelled) {
-            } catch (e: Exception) {
-                if (current != generation) return@launch
-                remote = remote.writeFailed(setting, e)
-                controlFeedback = e.message
             } finally {
-                if (current == generation) { pendingSettings -= setting; refreshRequested = true }
+                applyingAdvice = false
+                adviceResult = when (applied) {
+                    advice.changes.size -> "Settings applied"
+                    0 -> "The camera did not take these settings"
+                    else -> "$applied of ${advice.changes.size} settings applied"
+                }
             }
         }
     }
+
+    fun clearAdviceResult() { adviceResult = null }
 
     fun triggerAutofocus() {
         if (!canTriggerAF) return
@@ -525,6 +564,8 @@ class SonyRemoteCamera(context: Context) {
             }
         }
         override fun setAIShotTracker(tracker: AIShotTracker?) { this@SonyRemoteCamera.tracker = tracker }
+        override fun settingsContext(intent: ShotIntent): SettingsContext? =
+            if (isConnected) SonyAdvice.context(remote, pendingSettings.toSet(), intent) else null
     }
 
     companion object {

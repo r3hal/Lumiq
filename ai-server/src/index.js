@@ -1,8 +1,9 @@
 // Lumiq AI Shot server — a free Cloudflare Worker.
 //
 // POST /v1/shot  { image: <base64 JPEG>, aspect: <width/height of viewfinder>,
-//                  zoom, minZoom, maxZoom }
-// -> { subject, tip, technique, frame: {x,y,width,height}, zoom, provider }
+//                  zoom, minZoom, maxZoom, zoomsByHand?, camera? }
+// -> { subject, tip, technique, frame: {x,y,width,height}, zoom, provider,
+//      + scene, settings, mode, why when `camera` was sent (see advice.js) }
 //
 // Learning (optional, needs the D1 binding "DB"; see README):
 //   POST /v1/feedback  anonymous result of one AI Shot (no image)
@@ -18,6 +19,7 @@
 //   3. Cloudflare Workers AI (no key, the [ai] binding) always-available fallback
 
 import { buildGuidance, validateFeedback } from "./learning.js";
+import { advicePrompt, normalizeAdvice, validateCamera } from "./advice.js";
 
 const TECHNIQUES = ["rule of thirds", "centered", "leading lines", "symmetry", "negative space", "framing", "fill the frame", "layers", "detail"];
 
@@ -79,7 +81,10 @@ export function validateInput(body) {
   const zoom = num(body.zoom, 1, 0.5, 20);
   const minZoom = num(body.minZoom, Math.min(1, zoom), 0.5, zoom);
   const maxZoom = num(body.maxZoom, 6, zoom, 20);
-  return { image: body.image, aspect: num(body.aspect, 0.75, 0.3, 3), zoom, minZoom, maxZoom };
+  return {
+    image: body.image, aspect: num(body.aspect, 0.75, 0.3, 3), zoom, minZoom, maxZoom,
+    zoomsByHand: body.zoomsByHand === true, camera: validateCamera(body.camera),
+  };
 }
 
 function cleanText(value, max, fallback) {
@@ -118,7 +123,9 @@ export function normalize(raw, input) {
 
   const technique = TECHNIQUES.includes(String(data.technique).toLowerCase()) ? String(data.technique).toLowerCase() : "rule of thirds";
   const confidence = Number.isFinite(data.confidence) ? Math.min(1, Math.max(0, data.confidence)) : 0.7;
+  const advice = input.camera ? normalizeAdvice(data, input.camera) : {};
   return {
+    ...advice,
     subject: cleanText(data.subject, 48, "your shot").toLowerCase(),
     tip: cleanText(data.tip, 80, "Center the frame and hold steady."),
     technique,
@@ -138,7 +145,8 @@ export function parseJSON(text) {
 function promptFor(input) {
   const shape = input.aspect < 0.95 ? `${Math.round(input.aspect * 100) / 100}:1 (portrait)` : `${Math.round(input.aspect * 100) / 100}:1`;
   return PROMPT.replace("portrait ASPECT_HINT", shape) +
-    `\nCurrent zoom ${input.zoom}x; you may zoom in at most ${round(input.maxZoom / input.zoom, 1)}x more, so the crop must be at least ${Math.round(100 * input.zoom / input.maxZoom)}% of the image width.`;
+    `\nCurrent zoom ${input.zoom}x; you may zoom in at most ${round(input.maxZoom / input.zoom, 1)}x more${input.zoomsByHand ? " (this is a camera whose lens the photographer zooms by hand)" : ""}, so the crop must be at least ${Math.round(100 * input.zoom / input.maxZoom)}% of the image width.` +
+    (input.camera ? advicePrompt(input.camera) : "");
 }
 
 // ---------------------------------------------------------------- providers
@@ -183,7 +191,7 @@ async function groq(input, env) {
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${env.GROQ_API_KEY}` },
     body: JSON.stringify({
       model: env.GROQ_MODEL || "meta-llama/llama-4-scout-17b-16e-instruct",
-      temperature: 0.3, max_completion_tokens: 400,
+      temperature: 0.3, max_completion_tokens: 700,
       response_format: { type: "json_object" },
       messages: [{ role: "user", content: [
         { type: "text", text: promptFor(input) },
@@ -198,7 +206,7 @@ async function groq(input, env) {
 
 async function workersAI(input, env) {
   const result = await env.AI.run(env.WORKERS_AI_MODEL || "@cf/meta/llama-4-scout-17b-16e-instruct", {
-    max_tokens: 400, temperature: 0.3,
+    max_tokens: 700, temperature: 0.3,
     messages: [{ role: "user", content: [
       { type: "text", text: promptFor(input) },
       { type: "image_url", image_url: { url: `data:image/jpeg;base64,${input.image}` } },

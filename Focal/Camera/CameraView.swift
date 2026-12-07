@@ -3,6 +3,7 @@ import SwiftUI
 struct CameraView: View {
     @StateObject private var camera = CameraController()
     @StateObject private var sony = SonyRemoteCamera()
+    @StateObject private var sonyAIShot = SonyAIShotCamera()
     @StateObject private var guidancePresenter = GuidanceCardPresenter()
     @StateObject private var aiShot = AIShotModel()
     @State private var showAIShotSettings = false
@@ -164,7 +165,9 @@ struct CameraView: View {
         visible = true
         camera.setPreviewPixelWidth(Double(UIScreen.main.bounds.width * UIScreen.main.scale))
         let analyzer = camera
-        sony.onImage = { [weak analyzer] in analyzer?.analyzeExternalFrame($0) }
+        sonyAIShot.sony = sony
+        let aiShotFrames = sonyAIShot
+        sony.onImage = { [weak analyzer] in analyzer?.analyzeExternalFrame($0); aiShotFrames.ingest($0) }
         camera.setAnalysisSource(source)
         camera.setSubjectThreshold(settings.subjectThreshold)
         camera.setHoldDuration(settings.holdDuration)
@@ -321,6 +324,12 @@ struct CameraView: View {
                 .frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.topLeading)
             if aiShot.phase.isActive { AIShotOverlay(model:aiShot) } else { subjectOverlay }
             coachOverlay
+            // AI Shot on the Sony also recommends camera settings for what you are shooting.
+            if source == .sony, aiShot.phase.isLocked, let advice = aiShot.suggestion?.advice {
+                SonyAdviceCard(advice:advice,sony:sonyAIShot)
+                    .padding(.top,52).padding(.horizontal,16)
+                    .frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.top)
+            }
         }
         .clipShape(RoundedRectangle(cornerRadius: 9))
         .overlay(alignment: .topLeading) { aspectOverlay }
@@ -340,6 +349,7 @@ struct CameraView: View {
                         .allowsHitTesting(false)
                         .animation(.easeInOut(duration: 0.22), value: guidancePresenter.presentation)
                 }
+                if source == .sony && sony.hasFrame && aiShot.phase == .idle && !showExposure { ShotIntentPicker(intent:$aiShot.intent) }
                 if source == .iPhone && (demo || camera.access == .available) { lensButtons }
             }.padding(.horizontal, 16).padding(.bottom, 12).padding(.top, 24)
                 .background(LinearGradient(colors: [.clear, .black.opacity(0.55)], startPoint: .top, endPoint: .bottom))
@@ -681,7 +691,7 @@ struct CameraView: View {
             }
         }.buttonStyle(CameraPressStyle()).accessibilityLabel("AI Shot")
             .accessibilityHint("Finds the best shot in view and guides you to it. Long press for more options.")
-            .disabled(source != .iPhone || demo || controlsBusy || !camera.isRunning)
+            .disabled(controlsBusy || (source == .sony ? !sony.hasFrame : (source != .iPhone || demo || !camera.isRunning)))
             .contextMenu {
                 if aiShot.phase.isActive { Button("Exit AI Shot",systemImage:"xmark.circle") { aiShot.stop() } }
                 Button("AI Shot Setup",systemImage:"key") { showAIShotSettings = true }
@@ -697,7 +707,8 @@ struct CameraView: View {
     private func aiShotTapped() {
         if [.finding,.aiming,.zooming].contains(aiShot.phase) { aiShot.stop(); return }
         guard AIShotConfiguration.isConfigured else { showAIShotSettings = true; return }
-        aiShot.start(camera:camera,previewAspect:viewfinderAspect,mirrored:camera.isFrontCamera)
+        if source == .sony { aiShot.start(camera:sonyAIShot,previewAspect:viewfinderAspect,mirrored:false) }
+        else { aiShot.start(camera:camera,previewAspect:viewfinderAspect,mirrored:camera.isFrontCamera) }
     }
 
     private var libraryThumbnail: some View {

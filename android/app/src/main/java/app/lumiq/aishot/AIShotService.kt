@@ -37,6 +37,8 @@ data class AIShotSuggestion(
     val frame: NRect,
     val zoom: Double,
     val provider: String,
+    /** Camera settings for this shot, when the camera's settings can be set (Sony). */
+    val advice: SettingsAdvice? = null,
 )
 
 sealed class AIShotError(val userMessage: String) : Exception(userMessage) {
@@ -61,6 +63,8 @@ class AIShotRequest(
     val guidance: List<String> = emptyList(),
     /** The photographer zooms the lens by hand (Sony): the app cannot zoom, but the crop may still be tighter. */
     val zoomsByHand: Boolean = false,
+    /** The camera settings the AI may recommend (Sony); null for the phone camera. */
+    val settings: SettingsContext? = null,
 )
 
 /** Pure parsing and validation, shared with unit tests. Mirrors ai-server/src/index.js. */
@@ -76,7 +80,8 @@ object AIShotLogic {
             "Return JSON only: {\"subject\": \"2-5 lowercase words\", \"tip\": \"one imperative photographer instruction, max 9 words\", " +
             "\"technique\": \"rule of thirds|centered|leading lines|symmetry|negative space|framing|fill the frame|layers|detail\", " +
             "\"box_2d\": [ymin, xmin, ymax, xmax] ideal photo crop, integers 0-1000, \"confidence\": 0-1}" +
-            (if (r.guidance.isEmpty()) "" else "\nWhat Lumiq users have chosen recently (apply when relevant):\n" + r.guidance.joinToString("\n") { "- $it" })
+            (if (r.guidance.isEmpty()) "" else "\nWhat Lumiq users have chosen recently (apply when relevant):\n" + r.guidance.joinToString("\n") { "- $it" }) +
+            (r.settings?.let { SettingsAdviceLogic.prompt(it) } ?: "")
 
     private fun fmt(v: Double, digits: Int) = String.format(Locale.US, "%.${digits}f", v)
 
@@ -94,6 +99,7 @@ object AIShotLogic {
                 subject = root.optString("subject", "your shot"), tip = root.optString("tip", ""),
                 technique = root.optString("technique", ""), frame = NRect(x, y, w, h),
                 zoom = number(root, "zoom") ?: r.zoom, provider = root.optString("provider", "server"),
+                advice = r.settings?.let { SettingsAdviceLogic.parse(root, it) },
             ), r,
         )
     }
@@ -126,6 +132,7 @@ object AIShotLogic {
                 subject = root.optString("subject", "your shot"), tip = root.optString("tip", ""),
                 technique = root.optString("technique", ""), frame = NRect(xmin, ymin, xmax - xmin, ymax - ymin),
                 zoom = r.zoom, provider = provider,
+                advice = r.settings?.let { SettingsAdviceLogic.parse(root, it) },
             ), r, fitShape = true,
         )
     }

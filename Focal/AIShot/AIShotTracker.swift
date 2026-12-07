@@ -36,14 +36,26 @@ final class AIShotTracker: @unchecked Sendable {
         guard !busy, now-lastAdmitted >= minimumInterval else { lock.unlock(); return }
         busy = true; lastAdmitted = now
         lock.unlock()
-        guard let source = CMSampleBufferGetImageBuffer(sample), let small = downscale(source) else { finish(); return }
+        guard let source = CMSampleBufferGetImageBuffer(sample),
+              let small = downscale(CIImage(cvPixelBuffer:source),width:CVPixelBufferGetWidth(source),height:CVPixelBufferGetHeight(source)) else { finish(); return }
         // The capture pool buffer is released here; only our own copy travels on.
         queue.async { self.process(small); self.finish() }
     }
+    /// A decoded external live-view frame (Sony), any thread.
+    func ingest(_ image:CGImage) {
+        let now = ProcessInfo.processInfo.systemUptime
+        lock.lock()
+        guard !busy, now-lastAdmitted >= minimumInterval else { lock.unlock(); return }
+        busy = true; lastAdmitted = now
+        lock.unlock()
+        queue.async {
+            if let small = self.downscale(CIImage(cgImage:image),width:image.width,height:image.height) { self.process(small) }
+            self.finish()
+        }
+    }
     private func finish() { lock.lock(); busy = false; lock.unlock() }
 
-    private func downscale(_ source:CVPixelBuffer) -> CVPixelBuffer? {
-        let w = CVPixelBufferGetWidth(source), h = CVPixelBufferGetHeight(source)
+    private func downscale(_ source:CIImage,width w:Int,height h:Int) -> CVPixelBuffer? {
         guard w > 0, h > 0 else { return nil }
         let scale = min(1,longEdge/Double(max(w,h)))
         let width = max(1,Int(Double(w)*scale)), height = max(1,Int(Double(h)*scale))
@@ -62,7 +74,7 @@ final class AIShotTracker: @unchecked Sendable {
         }
         lock.unlock()
         guard let target else { return nil }
-        let image = CIImage(cvPixelBuffer:source).transformed(by:CGAffineTransform(scaleX:scale,y:scale))
+        let image = source.transformed(by:CGAffineTransform(scaleX:scale,y:scale))
         context.render(image,to:target,bounds:CGRect(x:0,y:0,width:width,height:height),colorSpace:CGColorSpaceCreateDeviceRGB())
         return target
     }

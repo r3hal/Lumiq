@@ -12,6 +12,8 @@ struct AIShotSuggestion: Equatable, Sendable {
     var frame: CGRect
     var zoom: Double
     var provider: String
+    /// Camera settings for this shot, when the camera's settings can be set (Sony).
+    var advice: SettingsAdvice? = nil
 }
 
 enum AIShotError: Error, Equatable {
@@ -37,6 +39,10 @@ struct AIShotRequest: Sendable {
     var zoom: Double
     var minimumZoom: Double
     var maximumZoom: Double
+    /// The photographer zooms the lens by hand (Sony): the app cannot zoom, but the crop may still be tighter.
+    var zoomsByHand = false
+    /// The camera settings the AI may recommend (Sony); nil for the iPhone camera.
+    var settings: SettingsContext? = nil
 }
 
 /// Settings for the external, free AI. Server URL and token live in
@@ -82,9 +88,19 @@ enum AIShotService {
         http.httpMethod = "POST"
         http.setValue("application/json",forHTTPHeaderField:"Content-Type")
         if let token = AIShotConfiguration.appToken { http.setValue("Bearer \(token)",forHTTPHeaderField:"Authorization") }
-        http.httpBody = try JSONSerialization.data(withJSONObject:[
+        var body: [String:Any] = [
             "image":request.jpeg.base64EncodedString(),"aspect":request.aspect,"zoom":request.zoom,
-            "minZoom":request.minimumZoom,"maxZoom":request.maximumZoom])
+            "minZoom":request.minimumZoom,"maxZoom":request.maximumZoom]
+        if request.zoomsByHand { body["zoomsByHand"] = true }
+        if let c = request.settings {
+            var options: [String:[String]] = [:], current: [String:String] = [:]
+            for (setting,values) in c.options { options[setting.key] = values }
+            for (setting,value) in c.current { current[setting.key] = value }
+            var camera: [String:Any] = ["intent":c.intent.rawValue,"options":options,"current":current,"locked":c.locked.map(\.key)]
+            if let mode = c.mode { camera["mode"] = mode }
+            body["camera"] = camera
+        }
+        http.httpBody = try JSONSerialization.data(withJSONObject:body)
         let data = try await send(http)
         guard let root = try? JSONSerialization.jsonObject(with:data) as? [String:Any],
               let frame = root["frame"] as? [String:Any] else { throw AIShotError.invalidResponse }
@@ -92,7 +108,8 @@ enum AIShotService {
         guard let x = number(frame["x"]), let y = number(frame["y"]), let w = number(frame["width"]), let h = number(frame["height"]) else { throw AIShotError.invalidResponse }
         return try validated(.init(subject:root["subject"] as? String ?? "your shot",tip:root["tip"] as? String ?? "",
             technique:root["technique"] as? String ?? "",frame:CGRect(x:x,y:y,width:w,height:h),
-            zoom:number(root["zoom"]) ?? request.zoom,provider:root["provider"] as? String ?? "server"),request)
+            zoom:number(root["zoom"]) ?? request.zoom,provider:root["provider"] as? String ?? "server",
+            advice:request.settings.flatMap { SettingsAdviceLogic.parse(root,$0) }),request)
     }
 
     // MARK: Direct Gemini (free key from aistudio.google.com) — no server needed
@@ -127,9 +144,14 @@ enum AIShotService {
     }
 
     static func prompt(_ request:AIShotRequest) -> String {
-        """
+        base(request) + (request.settings.map { SettingsAdviceLogic.prompt($0) } ?? "")
+    }
+
+    private static func base(_ request:AIShotRequest) -> String {
+        let byHand = request.zoomsByHand ? " (this is a camera whose lens the photographer zooms by hand)" : ""
+        return """
         You are a world-class photographer standing behind someone holding a phone camera. Look at this live camera view and pick the single most beautiful photo that can be taken from it right now by only pointing the camera and zooming in. Prefer a clear subject with a clean composition: crop out clutter, empty floor, cut-off objects and distracting edges. A tighter, intentional crop usually beats the full view. If the full view is already best, return the whole frame.
-        The viewfinder shape is \(String(format:"%.2f",request.aspect)):1 (width:height). Current zoom \(String(format:"%.1f",request.zoom))x; you may zoom in at most \(String(format:"%.1f",request.maximumZoom/request.zoom))x more.
+        The viewfinder shape is \(String(format:"%.2f",request.aspect)):1 (width:height). Current zoom \(String(format:"%.1f",request.zoom))x; you may zoom in at most \(String(format:"%.1f",request.maximumZoom/request.zoom))x more\(byHand).
         Return JSON only: {"subject": "2-5 lowercase words", "tip": "one imperative photographer instruction, max 9 words", "technique": "rule of thirds|centered|leading lines|symmetry|negative space|framing|fill the frame|layers|detail", "box_2d": [ymin, xmin, ymax, xmax] ideal photo crop, integers 0-1000, "confidence": 0-1}
         """
     }
@@ -146,7 +168,7 @@ enum AIShotService {
         guard xmax-xmin >= 0.02, ymax-ymin >= 0.02 else { throw AIShotError.invalidResponse }
         return try validated(.init(subject:root["subject"] as? String ?? "your shot",tip:root["tip"] as? String ?? "",
             technique:root["technique"] as? String ?? "",frame:CGRect(x:xmin,y:ymin,width:xmax-xmin,height:ymax-ymin),
-            zoom:request.zoom,provider:provider),request,fitShape:true)
+            zoom:request.zoom,provider:provider,advice:request.settings.flatMap { SettingsAdviceLogic.parse(root,$0) }),request,fitShape:true)
     }
 
     /// Fits the crop to the viewfinder shape, keeps it reachable and on screen.
