@@ -65,19 +65,29 @@ enum SettingsAdviceLogic {
 
     /// Added to the AI Shot prompt when the camera's settings can be set.
     static func prompt(_ c:SettingsContext) -> String {
-        var text = "\nThis view comes from a camera in exposure mode \"\(c.mode ?? "unknown")\". The photographer is shooting: \(c.intent.brief)\n"
+        // No string literals inside interpolations: scripts/validate_structure.py audits delimiters lexically.
+        let quote = "\"", comma = ", ", bar = "|"
+        let mode = c.mode ?? "unknown"
+        var text = "\nThis view comes from a camera in exposure mode \(quote)\(mode)\(quote). The photographer is shooting: \(c.intent.brief)\n"
         text += "Also recommend camera settings for this photo. Choose each value ONLY from its list (exact text). "
         text += "Leave a setting out to keep it as it is; only change what helps.\n"
         for (setting,values) in c.options {
-            let now = c.current[setting].map { " (now: \($0))" } ?? ""
-            text += "- \(setting.key): [\(values.map { "\"\($0)\"" }.joined(separator:", "))]\(now)\n"
+            let list = values.map { "\(quote)\($0)\(quote)" }.joined(separator:comma)
+            let key = setting.key
+            var line = "- \(key): [\(list)]"
+            if let now = c.current[setting] { line += " (now: \(now))" }
+            text += "\(line)\n"
         }
         let locked = AdviceSetting.allCases.filter { c.locked.contains($0) && c.values($0) == nil }
         if !locked.isEmpty {
-            text += "These cannot be changed in the current mode: \(locked.map(\.key).joined(separator:", ")). "
+            let names = locked.map(\.key).joined(separator:comma)
+            text += "These cannot be changed in the current mode: \(names). "
             text += "If one of them matters for this photo, set \"mode\" to the dial letter that allows it (M, A, S or P); otherwise null.\n"
         }
-        text += "Add to the JSON: \"scene\": \"\(scenes.joined(separator:"|"))\", \"settings\": {\(c.options.map { "\"\($0.0.key)\": \"...\"" }.joined(separator:", "))}, "
+        let dots = "..."
+        let keys = c.options.map { "\(quote)\($0.0.key)\(quote): \(quote)\(dots)\(quote)" }.joined(separator:comma)
+        let sceneList = scenes.joined(separator:bar)
+        text += "Add to the JSON: \"scene\": \"\(sceneList)\", \"settings\": {\(keys)}, "
         text += "\"mode\": null, \"why\": \"why these settings, max 12 words\""
         return text
     }

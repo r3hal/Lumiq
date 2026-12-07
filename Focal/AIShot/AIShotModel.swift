@@ -198,7 +198,8 @@ extension CameraController: AIShotCamera {
                     // Centered; the rest is the lens zoom, which changes the picture under the tracker.
                     // Keep Ready and the AI's crop until the photo is taken instead of losing the target.
                     let tip = suggestion.tip.isEmpty ? "then shoot." : suggestion.tip
-                    instruction = "Zoom the lens in about (String(format:"%.1f",handZoom))×. (tip)"
+                    let ratio = String(format:"%.1f",handZoom)
+                    instruction = "Zoom the lens in about \(ratio)×. \(tip)"
                     tracker.stop(); token = -1
                 }
             }

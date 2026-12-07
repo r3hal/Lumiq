@@ -419,7 +419,7 @@ final class SonyRemoteCamera: ObservableObject {
             switch applied {
             case advice.changes.count: adviceResult = "Settings applied"
             case 0: adviceResult = "The camera did not take these settings"
-            default: adviceResult = "(applied) of (advice.changes.count) settings applied"
+            default: adviceResult = "\(applied) of \(advice.changes.count) settings applied"
             }
         }
     }
