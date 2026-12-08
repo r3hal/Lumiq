@@ -28,7 +28,7 @@ Lumiq е приложение за камера, което помага да п
 | Папка | Съдържание |
 |---|---|
 | `android/` | Приложение за Android (Kotlin, Jetpack Compose, CameraX) |
-| `Focal/` | Приложение за iPhone (SwiftUI) |
+| `Lumiq/` | Приложение за iPhone (SwiftUI) |
 | `ai-server/` | Сървър за AI Shot и обучението (Cloudflare Worker + D1) |
 
 ### Инсталиране (Android)
@@ -61,7 +61,7 @@ Lumiq is a camera app that helps you take better-composed photos. Its **AI Shot*
 | Folder | Contents |
 |---|---|
 | `android/` | Android app (Kotlin, Jetpack Compose, CameraX) |
-| `Focal/` | iPhone app (SwiftUI) |
+| `Lumiq/` | iPhone app (SwiftUI) |
 | `ai-server/` | Server for AI Shot and learning (Cloudflare Worker + D1) |
 
 ### Install (Android)

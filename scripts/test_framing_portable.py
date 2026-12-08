@@ -21,8 +21,8 @@ def declaration(path,name):
   elif text[i]=='}':depth-=1
   i+=1
  return text[start:i]
-work=Path(tempfile.mkdtemp(prefix='focal-framing-'));app=work/'Sources/Focal';tests=work/'Tests/FocalTests';app.mkdir(parents=True);tests.mkdir(parents=True)
-(work/'Package.swift').write_text('// swift-tools-version: 5.9\nimport PackageDescription\nlet package = Package(name:"FocalFraming",products:[.library(name:"Focal",targets:["Focal"])],targets:[.target(name:"Focal"),.testTarget(name:"FocalTests",dependencies:["Focal"])])\n')
+work=Path(tempfile.mkdtemp(prefix='lumiq-framing-'));app=work/'Sources/Lumiq';tests=work/'Tests/LumiqTests';app.mkdir(parents=True);tests.mkdir(parents=True)
+(work/'Package.swift').write_text('// swift-tools-version: 5.9\nimport PackageDescription\nlet package = Package(name:"LumiqFraming",products:[.library(name:"Lumiq",targets:["Lumiq"])],targets:[.target(name:"Lumiq"),.testTarget(name:"LumiqTests",dependencies:["Lumiq"])])\n')
 if args.baseline:
  whole=['CompositionEngine','FramingPlanner','AutomaticShotPlan','PreviewProjection','CompositionLibrary','FramingProgress']
 else:
@@ -31,24 +31,24 @@ else:
         'PhotographicReasoner','PhotographyIntent','RecommendationMemory','SceneCompositionEvidence','SceneCompositionPlanner',
         'ShotReadiness','SubjectIdentity','SubjectSelection','TargetRectangleGeometry','TargetRectangleSearch','GuidanceObservation','FramingTrace']
 for name in whole:
- text=source(f'Focal/Composition/{name}.swift')
- if name=='GuidanceObservation':text=text.split('#if DEBUG || FOCAL_EVALUATION')[0]
+ text=source(f'Lumiq/Composition/{name}.swift')
+ if name=='GuidanceObservation':text=text.split('#if DEBUG || LUMIQ_EVALUATION')[0]
  (app/(name+'.swift')).write_text(text)
-(app/'ShotCaptureSession.swift').write_text(source('Focal/Camera/ShotCaptureSession.swift'))
-(app/'CameraTelemetry.swift').write_text(source('Focal/Camera/CameraTelemetry.swift'))
+(app/'ShotCaptureSession.swift').write_text(source('Lumiq/Camera/ShotCaptureSession.swift'))
+(app/'CameraTelemetry.swift').write_text(source('Lumiq/Camera/CameraTelemetry.swift'))
 if not args.baseline:
  for name in ['CloudComposition','GeminiCloudCompositionService','CloudCompositionProxyService']:
-  (app/(name+'.swift')).write_text(source('Focal/Cloud/'+name+'.swift'))
- shutil.copyfile(ROOT/'FocalTests/CloudCompositionTests.swift',tests/'CloudCompositionTests.swift')
- shutil.copyfile(ROOT/'FocalTests/CloudProxyTests.swift',tests/'CloudProxyTests.swift')
- (app/'CameraControls.swift').write_text(source('Focal/Camera/CameraControls.swift'))
- (app/'PhotoCapturePolicy.swift').write_text(source('Focal/Camera/PhotoCapturePolicy.swift'))
- (app/'SubjectAutofocus.swift').write_text(source('Focal/Camera/SubjectAutofocus.swift'))
- (app/'CameraGuideState.swift').write_text('import Foundation\n'+declaration('Focal/Camera/CameraGuidanceCard.swift','CameraGuideState'))
- (app/'CameraViewportLayout.swift').write_text('import Foundation\n'+declaration('Focal/Camera/CameraGuidanceCard.swift','CameraViewportLayout'))
- (app/'GuidancePresentationStabilizer.swift').write_text('import Foundation\n'+declaration('Focal/Camera/CameraGuidanceCard.swift','GuidancePresentationStabilizer'))
- (app/'PhotoAspect.swift').write_text('import Foundation\n'+declaration('Focal/App/CameraSettings.swift','PhotoAspect'))
- design=source('FocalTests/CameraDesignStateTests.swift').split('\n@MainActor\n')[0]
+  (app/(name+'.swift')).write_text(source('Lumiq/Cloud/'+name+'.swift'))
+ shutil.copyfile(ROOT/'LumiqTests/CloudCompositionTests.swift',tests/'CloudCompositionTests.swift')
+ shutil.copyfile(ROOT/'LumiqTests/CloudProxyTests.swift',tests/'CloudProxyTests.swift')
+ (app/'CameraControls.swift').write_text(source('Lumiq/Camera/CameraControls.swift'))
+ (app/'PhotoCapturePolicy.swift').write_text(source('Lumiq/Camera/PhotoCapturePolicy.swift'))
+ (app/'SubjectAutofocus.swift').write_text(source('Lumiq/Camera/SubjectAutofocus.swift'))
+ (app/'CameraGuideState.swift').write_text('import Foundation\n'+declaration('Lumiq/Camera/CameraGuidanceCard.swift','CameraGuideState'))
+ (app/'CameraViewportLayout.swift').write_text('import Foundation\n'+declaration('Lumiq/Camera/CameraGuidanceCard.swift','CameraViewportLayout'))
+ (app/'GuidancePresentationStabilizer.swift').write_text('import Foundation\n'+declaration('Lumiq/Camera/CameraGuidanceCard.swift','GuidancePresentationStabilizer'))
+ (app/'PhotoAspect.swift').write_text('import Foundation\n'+declaration('Lumiq/App/CameraSettings.swift','PhotoAspect'))
+ design=source('LumiqTests/CameraDesignStateTests.swift').split('\n@MainActor\n')[0]
  start=design.index('    func testTrackerConfiguresActualFeatureOptionsAndClearsPreviousSelection()')
  brace=design.index('{',start);depth=1;end=brace+1
  while depth:
@@ -56,43 +56,43 @@ if not args.baseline:
   elif design[end]=='}':depth-=1
   end+=1
  (tests/'CameraDesignStateTests.swift').write_text(design[:start]+design[end:])
- shutil.copyfile(ROOT/'FocalTests/PhotoCapturePolicyTests.swift',tests/'PhotoCapturePolicyTests.swift')
- shutil.copyfile(ROOT/'FocalTests/PersonFramingRegressionTests.swift',tests/'PersonFramingRegressionTests.swift')
- shutil.copyfile(ROOT/'FocalTests/ContinuousFramingRecoveryTests.swift',tests/'ContinuousFramingRecoveryTests.swift')
- shutil.copyfile(ROOT/'FocalTests/FocalIntegrationTests.swift',tests/'FocalIntegrationTests.swift')
- shutil.copyfile(ROOT/'FocalTests/SubjectAutofocusTests.swift',tests/'SubjectAutofocusTests.swift')
- shutil.copyfile(ROOT/'FocalTests/ShotCaptureSessionTests.swift',tests/'ShotCaptureSessionTests.swift')
- shutil.copyfile(ROOT/'FocalTests/OutdoorGuidanceTests.swift',tests/'OutdoorGuidanceTests.swift')
- shutil.copyfile(ROOT/'FocalTests/PreviewFramePolicyTests.swift',tests/'PreviewFramePolicyTests.swift')
- preview=source('Focal/Composition/PreviewFramePolicy.swift')
+ shutil.copyfile(ROOT/'LumiqTests/PhotoCapturePolicyTests.swift',tests/'PhotoCapturePolicyTests.swift')
+ shutil.copyfile(ROOT/'LumiqTests/PersonFramingRegressionTests.swift',tests/'PersonFramingRegressionTests.swift')
+ shutil.copyfile(ROOT/'LumiqTests/ContinuousFramingRecoveryTests.swift',tests/'ContinuousFramingRecoveryTests.swift')
+ shutil.copyfile(ROOT/'LumiqTests/LumiqIntegrationTests.swift',tests/'LumiqIntegrationTests.swift')
+ shutil.copyfile(ROOT/'LumiqTests/SubjectAutofocusTests.swift',tests/'SubjectAutofocusTests.swift')
+ shutil.copyfile(ROOT/'LumiqTests/ShotCaptureSessionTests.swift',tests/'ShotCaptureSessionTests.swift')
+ shutil.copyfile(ROOT/'LumiqTests/OutdoorGuidanceTests.swift',tests/'OutdoorGuidanceTests.swift')
+ shutil.copyfile(ROOT/'LumiqTests/PreviewFramePolicyTests.swift',tests/'PreviewFramePolicyTests.swift')
+ preview=source('Lumiq/Composition/PreviewFramePolicy.swift')
  thermal=preview.index('    static func thermalInterval(')
  end=preview.index('\n}\n',thermal)
  (app/'PreviewFramePolicy.swift').write_text(preview[:thermal]+preview[end:])
 if not args.baseline:
- text=source('Focal/Composition/PhotoMeasurements.swift')
+ text=source('Lumiq/Composition/PhotoMeasurements.swift')
  text='import Foundation\n'+text[text.index('struct PhotoMeasurements'):text.index('    static func from(buffer:')]+"}\n"
  (app/'PhotoMeasurements.swift').write_text(text)
 else:
  parts=['import Foundation']
  for path,names in {
-  'Focal/Composition/SceneCompositionPlanner.swift':['CompositionOption','SceneCompositionPlan'],
-  'Focal/Composition/CompositionAssessment.swift':['SubjectAnatomy'],
-  'Focal/Composition/ShotReadiness.swift':['ShotDirectorState','CameraZoomObservation'],
-  'Focal/Composition/SubjectIdentity.swift':['CompositionCue'],
-  'Focal/Composition/GuidanceObservation.swift':['GuidanceObservationPolicy'],
+  'Lumiq/Composition/SceneCompositionPlanner.swift':['CompositionOption','SceneCompositionPlan'],
+  'Lumiq/Composition/CompositionAssessment.swift':['SubjectAnatomy'],
+  'Lumiq/Composition/ShotReadiness.swift':['ShotDirectorState','CameraZoomObservation'],
+  'Lumiq/Composition/SubjectIdentity.swift':['CompositionCue'],
+  'Lumiq/Composition/GuidanceObservation.swift':['GuidanceObservationPolicy'],
  }.items():
   for name in names:parts.append(declaration(path,name))
- constant=re.search(r'    static let minimumImprovement = [0-9.]+',source('Focal/Composition/IntentCompositionSearch.swift')).group()
+ constant=re.search(r'    static let minimumImprovement = [0-9.]+',source('Lumiq/Composition/IntentCompositionSearch.swift')).group()
  parts.append('enum IntentCompositionSearch {\n'+constant+'\n}')
  (app/'SupportingDeclarations.swift').write_text('\n\n'.join(parts)+'\n')
 for name in (['FramingVideoRegressionTests'] if args.baseline else ['FramingVideoRegressionTests','FramingProgressionTests','FramingPlannerTests','TargetRectangleDirectorTests','SceneCompositionPlannerTests']):
- shutil.copyfile(ROOT/'FocalTests'/f'{name}.swift',tests/f'{name}.swift')
+ shutil.copyfile(ROOT/'LumiqTests'/f'{name}.swift',tests/f'{name}.swift')
 if not args.baseline:
- shutil.copyfile(ROOT/'FocalTests/AutomaticShotFramingTests.swift',tests/'AutomaticShotFramingTests.swift')
+ shutil.copyfile(ROOT/'LumiqTests/AutomaticShotFramingTests.swift',tests/'AutomaticShotFramingTests.swift')
 if not args.baseline:
- shutil.copyfile(ROOT/'FocalTests/Intelligence30Tests.swift',tests/'Intelligence30Tests.swift')
+ shutil.copyfile(ROOT/'LumiqTests/Intelligence30Tests.swift',tests/'Intelligence30Tests.swift')
  for name in ['IntelligenceAcceptanceTests','Intelligence40Tests','GuidanceRefinementTests']:
-  text=(ROOT/'FocalTests'/f'{name}.swift').read_text().split('#if DEBUG || FOCAL_EVALUATION')[0]
+  text=(ROOT/'LumiqTests'/f'{name}.swift').read_text().split('#if DEBUG || LUMIQ_EVALUATION')[0]
   text=text.replace('import UIKit\n','')
   rejected=[]
   for match in re.finditer(r'    (?:private )?func \w+\(',text):

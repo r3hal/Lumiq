@@ -23,7 +23,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 ALLOWED_BRANCHES = frozenset({"main", "codex/focal-cloud-composition-scan"})
-IPA_NAME = "Focal-CloudScan-Debug-unsigned.ipa"
+IPA_NAME = "Lumiq-CloudScan-Debug-unsigned.ipa"
 CONFIG = Path("LocalDeveloper/CloudComposition.local.json")
 LIMIT = 131072
 MESSAGES = {
@@ -236,7 +236,7 @@ def run_tool(arguments, root, log_path, capture=False, timeout=1500):
 
 def check_debug_settings(data):
     try:
-        settings = next(e["buildSettings"] for e in json.loads(data) if e.get("target") == "Focal")
+        settings = next(e["buildSettings"] for e in json.loads(data) if e.get("target") == "Lumiq")
         if (settings["CONFIGURATION"] != "Debug"
                 or "DEBUG" not in settings["SWIFT_ACTIVE_COMPILATION_CONDITIONS"].split()
                 or settings["ENABLE_DEBUG_DYLIB"] != "NO"):
@@ -271,7 +271,7 @@ def verify_device_app(app, configuration, architectures):
         raise SafeFailure("bundle") from None
 
 def verify_ipa(ipa, configuration, executable):
-    config_path = "Payload/Focal.app/CloudComposition.local.json"
+    config_path = "Payload/Lumiq.app/CloudComposition.local.json"
     try:
         with zipfile.ZipFile(ipa) as archive:
             names = archive.namelist()
@@ -279,7 +279,7 @@ def verify_ipa(ipa, configuration, executable):
                     or any(n.startswith("/") or "\\" in n or ".." in Path(n).parts
                            or not (n == "Payload/" or n.startswith("Payload/")) for n in names)
                     or names.count(config_path) != 1
-                    or not archive.getinfo("Payload/Focal.app/" + executable).external_attr >> 16 & 0o111
+                    or not archive.getinfo("Payload/Lumiq.app/" + executable).external_attr >> 16 & 0o111
                     or archive.testzip() is not None):
                 raise ValueError()
             check_configuration(archive.read(config_path), configuration)
@@ -288,15 +288,15 @@ def verify_ipa(ipa, configuration, executable):
 
 def archive_and_package(root, configuration, scratch, output, runner=run_tool):
     log = scratch / "private-build.log"
-    base = ["xcodebuild", "-project", "Focal.xcodeproj", "-scheme", "Focal",
+    base = ["xcodebuild", "-project", "Lumiq.xcodeproj", "-scheme", "Lumiq",
         "-configuration", "Debug", "-destination", "generic/platform=iOS",
         "-derivedDataPath", str(scratch / "DerivedData"),
         "CODE_SIGNING_ALLOWED=NO", "CODE_SIGNING_REQUIRED=NO", "ENABLE_DEBUG_DYLIB=NO"]
     settings = runner(base + ["-showBuildSettings", "-json"], root, log, capture=True)
     check_debug_settings(settings)
-    archive = scratch / "Focal.xcarchive"
+    archive = scratch / "Lumiq.xcarchive"
     runner(base + ["-archivePath", str(archive), "archive"], root, log)
-    app = archive / "Products/Applications/Focal.app"
+    app = archive / "Products/Applications/Lumiq.app"
     try:
         info = plistlib.loads((app / "Info.plist").read_bytes())
         executable = info["CFBundleExecutable"]
@@ -309,7 +309,7 @@ def archive_and_package(root, configuration, scratch, output, runner=run_tool):
     executable = verify_device_app(app, configuration, architectures)
     payload = scratch / "staging/Payload"
     payload.mkdir(parents=True)
-    runner(["ditto", str(app), str(payload / "Focal.app")], root, log)
+    runner(["ditto", str(app), str(payload / "Lumiq.app")], root, log)
     ipa = output / IPA_NAME
     runner(["ditto", "-c", "-k", "--norsrc", "--keepParent", str(payload), str(ipa)], root, log)
     ipa.chmod(0o600)

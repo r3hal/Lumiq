@@ -12,9 +12,9 @@ from urllib.parse import parse_qs, urlparse
 from cryptography.fernet import Fernet
 import httpx
 
-from focal_backup.app import create_app
-from focal_backup.store import Settings, Store, Problem, TARGET_FOLDER_ID
-from focal_backup.google_drive import OwnerGoogleAuthorization, GoogleDrive, GoogleFailure, GoogleHTTP, worker_once, DRIVE_SCOPE
+from lumiq_backup.app import create_app
+from lumiq_backup.store import Settings, Store, Problem, TARGET_FOLDER_ID
+from lumiq_backup.google_drive import OwnerGoogleAuthorization, GoogleDrive, GoogleFailure, GoogleHTTP, worker_once, DRIVE_SCOPE
 
 class ScriptHTTP:
     def __init__(self, responses=()):

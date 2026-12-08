@@ -5,9 +5,9 @@ from dataclasses import replace
 from urllib.parse import parse_qs, urlparse
 import httpx
 from test_backup import Base, ScriptHTTP
-from focal_backup.app import create_app
-from focal_backup.store import Store, TARGET_FOLDER_ID
-from focal_backup.google_drive import GoogleDrive, GoogleFailure, DRIVE_SCOPE, worker_once
+from lumiq_backup.app import create_app
+from lumiq_backup.store import Store, TARGET_FOLDER_ID
+from lumiq_backup.google_drive import GoogleDrive, GoogleFailure, DRIVE_SCOPE, worker_once
 
 class ExactFolderTests(Base):
     async def test_missing_readonly_trashed_or_wrong_folder_blocks_all_uploads(self):

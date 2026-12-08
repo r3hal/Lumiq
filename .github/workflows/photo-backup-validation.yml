@@ -6,7 +6,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: focal-owner-backup-${{ github.ref }}
+  group: lumiq-owner-backup-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   portable:
@@ -18,19 +18,19 @@ jobs:
           fetch-depth: 0
       - name: Install test dependencies
         run: |
-          python3 -m venv /tmp/focal-test-env
-          /tmp/focal-test-env/bin/pip install -r backup-server/requirements.txt PyYAML
+          python3 -m venv /tmp/lumiq-test-env
+          /tmp/lumiq-test-env/bin/pip install -r backup-server/requirements.txt PyYAML
           sudo apt-get update -qq
           sudo apt-get install -y libssl-dev
       - name: Structure and consent guards
         run: |
-          /tmp/focal-test-env/bin/python scripts/validate_structure.py
+          /tmp/lumiq-test-env/bin/python scripts/validate_structure.py
           python3 scripts/validate_backup.py
-          node --check backup-server/focal_backup/folder.js
+          node --check backup-server/lumiq_backup/folder.js
       - name: Swift backup queue with mock transport
         run: python3 scripts/test_backup_portable.py
       - name: Backend and Google protocol fixtures (no external services)
-        run: /tmp/focal-test-env/bin/python -m unittest discover -s backup-server/tests -v
+        run: /tmp/lumiq-test-env/bin/python -m unittest discover -s backup-server/tests -v
         env:
           PYTHONPATH: backup-server
       - name: Existing AI, Gemini and Sony portable regressions
@@ -48,18 +48,18 @@ jobs:
       - name: Xcode version and syntax
         run: |
           xcodebuild -version
-          find Focal FocalTests -name '*.swift' -print0 | xargs -0 xcrun swiftc -frontend -parse
+          find Lumiq LumiqTests -name '*.swift' -print0 | xargs -0 xcrun swiftc -frontend -parse
       - name: Native iOS XCTest suite
         run: |
           set -euo pipefail
           SIMULATOR_ID=$(xcrun simctl list devices available --json | python3 -c 'import json,sys; d=json.load(sys.stdin); print(next(v["udid"] for k,vs in d["devices"].items() if "iOS" in k for v in vs if "iPhone" in v["name"]))')
-          xcodebuild -project Focal.xcodeproj -scheme Focal -destination "platform=iOS Simulator,id=$SIMULATOR_ID" -resultBundlePath build/OwnerBackupTests.xcresult CODE_SIGNING_ALLOWED=NO test
+          xcodebuild -project Lumiq.xcodeproj -scheme Lumiq -destination "platform=iOS Simulator,id=$SIMULATOR_ID" -resultBundlePath build/OwnerBackupTests.xcresult CODE_SIGNING_ALLOWED=NO test
       - name: Unsigned iPhone archive
         if: ${{ !cancelled() }}
         run: |
           set -euo pipefail
-          xcodebuild -project Focal.xcodeproj -scheme Focal -configuration Release -destination 'generic/platform=iOS' -archivePath build/Focal.xcarchive CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO archive
-          test ! -f build/Focal.xcarchive/Products/Applications/Focal.app/CloudComposition.local.json
+          xcodebuild -project Lumiq.xcodeproj -scheme Lumiq -configuration Release -destination 'generic/platform=iOS' -archivePath build/Lumiq.xcarchive CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO archive
+          test ! -f build/Lumiq.xcarchive/Products/Applications/Lumiq.app/CloudComposition.local.json
   backend-container:
     runs-on: ubuntu-24.04
     timeout-minutes: 10

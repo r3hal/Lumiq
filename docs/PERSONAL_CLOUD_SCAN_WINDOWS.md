@@ -15,9 +15,9 @@ History was not rewritten or force-pushed. Revocation is required even for a pri
 
 ## What was inspected and preserved
 
-- Existing ios-sideload and ios-evaluation archive Release, disable signing only for the intermediate app, then place Focal.app inside Payload/ using ditto. AltStore supplies the final development signature. Their text and behavior remain unchanged.
+- Existing ios-sideload and ios-evaluation archive Release, disable signing only for the intermediate app, then place Lumiq.app inside Payload/ using ditto. AltStore supplies the final development signature. Their text and behavior remain unchanged.
 - Existing GeminiCloudConfiguration reads exactly model and apiKey from CloudComposition.local.json, inside DEBUG only. The existing Xcode resource phase copies the ignored LocalDeveloper file only for Debug and removes it for Release. No Swift code or project settings were changed by this preparation.
-- The new workflow uses Debug explicitly, confirms DEBUG in effective settings, and opts the Focal executable out of Xcode's optional debug-dylib layout with ENABLE_DEBUG_DYLIB=NO. This changes the Debug product layout, not iOS signature enforcement, sandbox entitlements or camera logic. [Apple layout documentation](https://developer.apple.com/documentation/xcode/understanding-build-product-layout-changes).
+- The new workflow uses Debug explicitly, confirms DEBUG in effective settings, and opts the Lumiq executable out of Xcode's optional debug-dylib layout with ENABLE_DEBUG_DYLIB=NO. This changes the Debug product layout, not iOS signature enforcement, sandbox entitlements or camera logic. [Apple layout documentation](https://developer.apple.com/documentation/xcode/understanding-build-product-layout-changes).
 - Sony, local Guide, READY, manual zoom/focus, shutter, gallery, editor, film effects and Google Drive sources are byte-identical to the incoming branch.
 
 ## Why this workflow has no downloadable artifact card
@@ -30,8 +30,8 @@ Normal exceptions, timeout and SIGTERM clean up owned files. A forced machine ki
 
 ## 1. Set the encrypted Codemagic variable
 
-1. Open your existing Focal application in Codemagic and confirm it points at private repository r3hal/focal-private.
-2. Open the app-level **Environment variables** tab. Create group **focal_cloud_personal**; do not make it a broadly shared team group.
+1. Open your existing Lumiq application in Codemagic and confirm it points at private repository r3hal/lumiq-private.
+2. Open the app-level **Environment variables** tab. Create group **lumiq_cloud_personal**; do not make it a broadly shared team group.
 3. Add variable name **GEMINI_API_KEY**. Enter the replacement key directly in Codemagic's value field. Select **Secret** before saving. That option encrypts/masks it; the build cannot determine from the environment whether you selected it.
 4. Do not add this variable to Git, codemagic.yaml, global workflow variables, CM_ENV, or other workflow groups.
 5. The YAML explicitly sets **GEMINI_MODEL: gemini-3.8-flash**. Keep that value for the first test. A deliberate model change must be documented and checked against Google's current image/structured-output support and pricing; the script never substitutes a model.
@@ -57,10 +57,10 @@ Codemagic creates temporary SSH credentials for each build. Use only the command
 3. In a second Git Bash window, download the IPA using those same connection parameters. Replace the angle-bracket placeholders with the values from your build. SCP uses uppercase -P for the port.
 
 ~~~bash
-mkdir -p /c/FocalPrivateTest
+mkdir -p /c/LumiqPrivateTest
 scp -P <SSH_PORT> -i "<IDENTITY_FILE>" \
-  <SSH_USER>@<SSH_HOST>:/Users/builder/clone/build/private-cloud/Focal-CloudScan-Debug-unsigned.ipa \
-  /c/FocalPrivateTest/Focal-CloudScan-Debug-unsigned.ipa
+  <SSH_USER>@<SSH_HOST>:/Users/builder/clone/build/private-cloud/Lumiq-CloudScan-Debug-unsigned.ipa \
+  /c/LumiqPrivateTest/Lumiq-CloudScan-Debug-unsigned.ipa
 ~~~
 
 Use the exact **SCP source** path printed by the build if its clone directory differs from /Users/builder/clone. If the official SSH command uses proxy/jump options, carry those options into SCP as well; do not replace the connection with a public file-sharing service. If you cannot establish the official SSH connection, let the workflow time out and remove its copy.
@@ -68,7 +68,7 @@ Use the exact **SCP source** path printed by the build if its clone directory di
 4. In Windows PowerShell, calculate the downloaded file's SHA-256:
 
 ~~~powershell
-(Get-FileHash -Algorithm SHA256 -LiteralPath 'C:\FocalPrivateTest\Focal-CloudScan-Debug-unsigned.ipa').Hash
+(Get-FileHash -Algorithm SHA256 -LiteralPath 'C:\LumiqPrivateTest\Lumiq-CloudScan-Debug-unsigned.ipa').Hash
 ~~~
 
 5. Compare it with the build's SHA256 line. If it differs, do not install or acknowledge; retry the transfer before timeout.
@@ -86,7 +86,7 @@ SCP transport and your actual Codemagic account's remote-access availability sti
 
 ## 4. Sign/install on the iPhone 16 Pro Max
 
-Use **AltStore Classic / AltServer for Windows**, not AltStore PAL. Keep your existing regular Apple Account and installed Focal bundle identity; no bundle-ID change is introduced. Export any irreplaceable local photos before changing an installation. Do not uninstall Focal to make an update work.
+Use **AltStore Classic / AltServer for Windows**, not AltStore PAL. Keep your existing regular Apple Account and installed Lumiq bundle identity; no bundle-ID change is introduced. Export any irreplaceable local photos before changing an installation. Do not uninstall Lumiq to make an update work.
 
 If your existing AltServer setup already works, keep it. Otherwise follow the official Windows prerequisites, including the supported Apple iTunes/iCloud installers, USB trust/pairing and AltStore installation. Trust the developer profile and enable **Settings > Privacy & Security > Developer Mode** when iOS requires it. Enter Apple credentials only in the official local tool. [Official Windows setup](https://faq.altstore.io/altstore-classic/how-to-install-altstore-windows).
 
@@ -94,9 +94,9 @@ The shortest private Windows route avoids copying this IPA through cloud storage
 
 1. Connect the unlocked iPhone by USB and keep AltServer running.
 2. Hold **Shift** while opening the AltServer tray menu and select **Sideload .ipa…**.
-3. Select C:\FocalPrivateTest\Focal-CloudScan-Debug-unsigned.ipa, choose your iPhone and sign with your regular Apple Account. Let AltServer apply its normal development signature/provisioning.
+3. Select C:\LumiqPrivateTest\Lumiq-CloudScan-Debug-unsigned.ipa, choose your iPhone and sign with your regular Apple Account. Let AltServer apply its normal development signature/provisioning.
 4. If you instead use your established AltStore Classic **My Apps > +** route, transfer the IPA to a private local Files location using your existing trusted method, then select it there with AltServer reachable. Do not create a public download/source URL.
-5. Open Focal and grant camera access. An unsigned intermediate cannot run directly from Files; signing must succeed first.
+5. Open Lumiq and grant camera access. An unsigned intermediate cannot run directly from Files; signing must succeed first.
 
 Direct IPA sideloading is documented by AltServer. It can require manual reinstallation after seven days; do not assume every directly installed IPA appears in AltStore's refresh list. AltStore-managed apps also expire after seven days without refresh, and free accounts have a three-app limit including AltStore. Keep normal limits/signature checks enabled. No jailbreak, JIT activation, altered entitlement or paid distribution profile is required. [AltServer direct sideloading](https://faq.altstore.io/release-notes/altserver), [AltStore expiry/limits](https://faq.altstore.io/altstore-classic/your-altstore).
 
@@ -136,7 +136,7 @@ If your Codemagic plan/network cannot provide its documented temporary SSH acces
 
 Changed build files: codemagic.yaml, scripts/build_personal_cloud_ipa.py, scripts/test_personal_cloud_native.py, scripts/tests/test_personal_cloud_ipa.py, scripts/validate_structure.py and .github/workflows/cloud-composition-validation.yml. The example placeholder was restored; installation/Cloud Scan documentation points here. No Swift, entitlement, signing identity, bundle ID or camera-function source was edited.
 
-Build-tooling revision: `ca91b2074dacc0971eb5a6bb14064a582d04c9ab`. [GitHub Actions run 39027224680](https://github.com/r3hal/focal-private/actions/runs/39027224680) completed successfully on 2026-10-17. The subsequent delivery commit changes documentation only.
+Build-tooling revision: `ca91b2074dacc0971eb5a6bb14064a582d04c9ab`. [GitHub Actions run 39027224680](https://github.com/r3hal/lumiq-private/actions/runs/39027224680) completed successfully on 2026-10-17. The subsequent delivery commit changes documentation only.
 
 | Check | Result |
 | --- | --- |
@@ -151,7 +151,7 @@ Build-tooling revision: `ca91b2074dacc0971eb5a6bb14064a582d04c9ab`. [GitHub Acti
 | Windows source inspection | Credential-free isolated snapshot and protected app/project source hashes verified. Native builds ran on macOS CI; Windows itself cannot run Xcode/UIKit/AVFoundation checks. |
 | Your Codemagic account, rotated key, SSH/SCP and iPhone | **Not executed by this preparation session**. No browser/account connection is available. The manual workflow must verify your real project's model access; your phone must verify AltStore signing/launch and the actual image scan. |
 
-[Portable job](https://github.com/r3hal/focal-private/actions/runs/39027224680/job/117380520603), [native tests / Release archive / Debug IPA smoke](https://github.com/r3hal/focal-private/actions/runs/39027224680/job/117380520428).
+[Portable job](https://github.com/r3hal/lumiq-private/actions/runs/39027224680/job/117380520603), [native tests / Release archive / Debug IPA smoke](https://github.com/r3hal/lumiq-private/actions/runs/39027224680/job/117380520428).
 
 Reproduce portable checks with `python3 -m unittest discover -s scripts/tests -p test_personal_cloud_ipa.py -v`, `python3 scripts/validate_structure.py`, `python3 scripts/test_framing_portable.py` and `python3 scripts/test_sony_portable.py`. The macOS CI workflow records the exact Xcode commands and runs `env -u GEMINI_API_KEY python3 scripts/test_personal_cloud_native.py` only with a fixture credential.
 
@@ -191,12 +191,12 @@ Regression coverage now checks the exact structured-output enum in both language
 
 ## Main-branch iPhone testing (2026-10-20)
 
-The Gemini implementation and Focal 3 camera reliability changes are already integrated into main. The personal builder now accepts an explicit manual run on main as well as the original experiment branch. Tags, pull requests, other branches, webhook and scheduled triggers remain rejected before any Google request or developer configuration is created.
+The Gemini implementation and Lumiq 3 camera reliability changes are already integrated into main. The personal builder now accepts an explicit manual run on main as well as the original experiment branch. Tags, pull requests, other branches, webhook and scheduled triggers remain rejected before any Google request or developer configuration is created.
 
-For a live Gemini scan of the main application, select main + ios-cloud-personal and enable SSH/VNC access. Keep GEMINI_API_KEY encrypted in focal_cloud_personal. This builds the ordinary Focal app target and bundle identifier in Debug, including the existing camera, Sony, editor, gallery and effects. It does not create a second demo app. The short-lived IPA still contains the developer key and must use the private SCP/download acknowledgement procedure above; there is no artifacts or publishing section.
+For a live Gemini scan of the main application, select main + ios-cloud-personal and enable SSH/VNC access. Keep GEMINI_API_KEY encrypted in lumiq_cloud_personal. This builds the ordinary Lumiq app target and bundle identifier in Debug, including the existing camera, Sony, editor, gallery and effects. It does not create a second demo app. The short-lived IPA still contains the developer key and must use the private SCP/download acknowledgement procedure above; there is no artifacts or publishing section.
 
 The ios-debug-sideload and ios-sideload workflows produce non-secret downloadable IPAs. They do not embed the personal Gemini configuration and cannot make this direct Gemini experiment work merely by switching to main. Do not add the key to their environment or artifacts. A shared Release app still requires the authenticated proxy described in CLOUD_COMPOSITION_PROXY.md; this task neither deploys that service nor enables bundled credentials in Release.
 
-Focal 3 CI now validates pushes to main and pull requests targeting main. It runs the existing local composition/READY/manual-zoom/AF, Gemini, Sony, backup, public-IPA and native device-archive tests using fixtures only. No CI result proves live Google project access or physical iPhone behavior. The private-build regression suite has 32 tests, including a full mocked manual-main build that checks ignored configuration creation, removal before delivery, private IPA lifetime and secret-free diagnostics. On Windows, the symlink test is skipped; public IPA executable-mode and symlink checks require macOS/Linux. See MAIN_IPHONE_TESTING.md for the condensed launch steps and device checklist.
+Lumiq 3 CI now validates pushes to main and pull requests targeting main. It runs the existing local composition/READY/manual-zoom/AF, Gemini, Sony, backup, public-IPA and native device-archive tests using fixtures only. No CI result proves live Google project access or physical iPhone behavior. The private-build regression suite has 32 tests, including a full mocked manual-main build that checks ignored configuration creation, removal before delivery, private IPA lifetime and secret-free diagnostics. On Windows, the symlink test is skipped; public IPA executable-mode and symlink checks require macOS/Linux. See MAIN_IPHONE_TESTING.md for the condensed launch steps and device checklist.
 
 CI also exposed a test-fixture lifecycle defect: backup tests left a deferred pump running after their temporary files were released, and Linux crashed in its OpenSSL-only hash adapter during process teardown despite passing all 34 assertions. Async XCTest teardown now retains each fixture until it disables its engine and cancels mock transfers; restarted engines are also disabled. No production backup, Drive, hashing or camera behavior is changed. The full suite must exit successfully; the crash is not ignored or retried into a pass.

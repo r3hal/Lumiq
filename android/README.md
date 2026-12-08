@@ -1,6 +1,6 @@
 # Lumiq for Android
 
-This is a native Android version of Lumiq, written in Kotlin with Jetpack Compose and CameraX. It sits next to the iPhone app (`../Focal`) in the same repository and does not change it.
+This is a native Android version of Lumiq, written in Kotlin with Jetpack Compose and CameraX. It sits next to the iPhone app (`../Lumiq`) in the same repository and does not change it.
 
 ## Install on a Samsung (or any Android 8+) phone
 

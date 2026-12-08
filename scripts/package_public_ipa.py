@@ -33,7 +33,7 @@ def validate(ipa: Path):
             for entry in entries:
                 path = PurePosixPath(entry.filename)
                 if (path.is_absolute() or ".." in path.parts or "\\" in entry.filename
-                        or not entry.filename.startswith("Payload/Focal.app/")
+                        or not entry.filename.startswith("Payload/Lumiq.app/")
                         or stat.S_ISLNK(entry.external_attr >> 16) or entry.file_size > 128*1024**2
                         or path.name.lower() in FORBIDDEN or "localdeveloper" in entry.filename.lower()):
                     raise UnsafePackage()
@@ -58,12 +58,12 @@ def validate(ipa: Path):
                         return False
                     if secret(value):
                         raise UnsafePackage()
-            info = plistlib.loads(archive.read("Payload/Focal.app/Info.plist"))
+            info = plistlib.loads(archive.read("Payload/Lumiq.app/Info.plist"))
             executable = info.get("CFBundleExecutable")
             if (not isinstance(executable, str) or "/" in executable or executable in ("", ".", "..")
-                    or "Payload/Focal.app/"+executable not in names):
+                    or "Payload/Lumiq.app/"+executable not in names):
                 raise UnsafePackage()
-            binary = archive.getinfo("Payload/Focal.app/"+executable)
+            binary = archive.getinfo("Payload/Lumiq.app/"+executable)
             if not (binary.external_attr >> 16) & stat.S_IXUSR:
                 raise UnsafePackage()
     except (OSError, KeyError, ValueError, zipfile.BadZipFile, RuntimeError):
@@ -72,8 +72,8 @@ def validate(ipa: Path):
 def package(app: Path, output: Path, *, root: Path = ROOT):
     if os.environ.get("GEMINI_API_KEY") or (root/"LocalDeveloper/CloudComposition.local.json").exists():
         raise UnsafePackage("Public builds must not have developer credentials configured")
-    if not app.is_dir() or app.is_symlink() or app.name != "Focal.app" or output.exists():
-        raise UnsafePackage("Use a fresh output path and an archived Focal.app")
+    if not app.is_dir() or app.is_symlink() or app.name != "Lumiq.app" or output.exists():
+        raise UnsafePackage("Use a fresh output path and an archived Lumiq.app")
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix=".public-ipa-staging-", dir=output.parent) as scratch:
         staged = Path(scratch)/"candidate.zip"
@@ -82,7 +82,7 @@ def package(app: Path, output: Path, *, root: Path = ROOT):
                 if path.is_symlink():
                     raise UnsafePackage("Symlink in app bundle; nothing published")
                 if path.is_file():
-                    archive.write(path, "Payload/Focal.app/"+path.relative_to(app).as_posix())
+                    archive.write(path, "Payload/Lumiq.app/"+path.relative_to(app).as_posix())
         validate(staged)
         os.replace(staged, output)
 

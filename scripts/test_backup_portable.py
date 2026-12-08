@@ -17,25 +17,25 @@ parser = argparse.ArgumentParser()
 parser.add_argument('--swift', default='swift')
 parser.add_argument('--build-only', action='store_true')
 args = parser.parse_args()
-with tempfile.TemporaryDirectory(prefix='focal-backup-') as directory:
+with tempfile.TemporaryDirectory(prefix='lumiq-backup-') as directory:
     work = Path(directory)
-    app, tests, crypto = work/'Sources/Focal', work/'Tests/FocalTests', work/'Sources/BackupTestCrypto'
+    app, tests, crypto = work/'Sources/Lumiq', work/'Tests/LumiqTests', work/'Sources/BackupTestCrypto'
     for p in [app, tests, crypto/'include']:
         p.mkdir(parents=True)
     (work/'Package.swift').write_text('''// swift-tools-version: 5.9
 import PackageDescription
-let package = Package(name:"FocalBackup",products:[.library(name:"Focal",targets:["Focal"])],targets:[
+let package = Package(name:"LumiqBackup",products:[.library(name:"Lumiq",targets:["Lumiq"])],targets:[
  .target(name:"BackupTestCrypto",linkerSettings:[.linkedLibrary("crypto")]),
- .target(name:"Focal",dependencies:["BackupTestCrypto"]),
- .testTarget(name:"FocalTests",dependencies:["Focal"])])
+ .target(name:"Lumiq",dependencies:["BackupTestCrypto"]),
+ .testTarget(name:"LumiqTests",dependencies:["Lumiq"])])
 ''')
     (crypto/'include/BackupTestCrypto.h').write_text('''#include <stdint.h>
-int focal_backup_hash_file(const char *path, char *hex, int64_t *size);
+int lumiq_backup_hash_file(const char *path, char *hex, int64_t *size);
 ''')
     (crypto/'hash.c').write_text('''#include "BackupTestCrypto.h"
 #include <stdio.h>
 #include <openssl/evp.h>
-int focal_backup_hash_file(const char *path, char *hex, int64_t *size) {
+int lumiq_backup_hash_file(const char *path, char *hex, int64_t *size) {
  FILE *f=fopen(path,"rb"); if(!f)return 0;
  EVP_MD_CTX *ctx=EVP_MD_CTX_new(); if(!ctx){fclose(f);return 0;}
  int ok=EVP_DigestInit_ex(ctx,EVP_sha256(),NULL); *size=0;
@@ -46,9 +46,9 @@ int focal_backup_hash_file(const char *path, char *hex, int64_t *size) {
 }
 ''')
     for name in ['BackupModels', 'BackupDiskStore', 'BackupNetworking', 'BackupEngine', 'BackupBackgroundSession']:
-        shutil.copyfile(ROOT/f'Focal/Backup/{name}.swift', app/f'{name}.swift')
+        shutil.copyfile(ROOT/f'Lumiq/Backup/{name}.swift', app/f'{name}.swift')
     for name in ['PhotoBackupTests.swift']:
-        shutil.copyfile(ROOT/'FocalTests'/name, tests/name)
+        shutil.copyfile(ROOT/'LumiqTests'/name, tests/name)
     env = os.environ.copy()
     env['SWIFTPM_MODULECACHE_OVERRIDE'] = str(work/'module-cache')
     print('Testing production backup core with local fixtures only:', work, flush=True)

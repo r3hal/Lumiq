@@ -1,4 +1,4 @@
-# Upload the CONTENTS of the Focal folder to the root of your Git repository.
+# Upload the CONTENTS of the Lumiq folder to the root of your Git repository.
 # For free personal installation, run ios-sideload. ios-check runs optional tests.
 workflows:
   ios-sideload:
@@ -12,26 +12,26 @@ workflows:
         script: |
           set -euo pipefail
           SIMULATOR_ID=$(xcrun simctl list devices available --json | python3 -c 'import json,sys; d=json.load(sys.stdin); print(next(v["udid"] for k,vs in d["devices"].items() if "iOS" in k for v in vs if "iPhone" in v["name"]))')
-          xcodebuild -project Focal.xcodeproj -scheme Focal \
+          xcodebuild -project Lumiq.xcodeproj -scheme Lumiq \
             -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
-            -resultBundlePath build/FocalTests.xcresult \
+            -resultBundlePath build/LumiqTests.xcresult \
             CODE_SIGNING_ALLOWED=NO test
       - name: Build native iPhone app without a distribution certificate
         script: |
           set -euo pipefail
-          xcodebuild -project Focal.xcodeproj -scheme Focal \
+          xcodebuild -project Lumiq.xcodeproj -scheme Lumiq \
             -configuration Release -destination 'generic/platform=iOS' \
-            -archivePath build/Focal.xcarchive \
+            -archivePath build/Lumiq.xcarchive \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO archive
       - name: Package unsigned app for AltStore Classic to sign
         script: |
           set -euo pipefail
           python3 scripts/package_public_ipa.py \
-            --app build/Focal.xcarchive/Products/Applications/Focal.app \
+            --app build/Lumiq.xcarchive/Products/Applications/Lumiq.app \
             --output build/Lumiq-unsigned.ipa
     artifacts:
       - build/Lumiq-unsigned.ipa
-      - build/FocalTests.xcresult
+      - build/LumiqTests.xcresult
 
   ios-check:
     name: Lumiq - build and test (no Apple signing required)
@@ -44,12 +44,12 @@ workflows:
         script: |
           set -euo pipefail
           SIMULATOR_ID=$(xcrun simctl list devices available --json | python3 -c 'import json,sys; d=json.load(sys.stdin); print(next(v["udid"] for k,vs in d["devices"].items() if "iOS" in k for v in vs if "iPhone" in v["name"]))')
-          xcodebuild -project Focal.xcodeproj -scheme Focal \
+          xcodebuild -project Lumiq.xcodeproj -scheme Lumiq \
             -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
-            -resultBundlePath build/FocalTests.xcresult \
+            -resultBundlePath build/LumiqTests.xcresult \
             CODE_SIGNING_ALLOWED=NO test
     artifacts:
-      - build/FocalTests.xcresult
+      - build/LumiqTests.xcresult
 
 
   ios-evaluation:
@@ -63,26 +63,26 @@ workflows:
         script: |
           set -euo pipefail
           SIMULATOR_ID=$(xcrun simctl list devices available --json | python3 -c 'import json,sys; d=json.load(sys.stdin); print(next(v["udid"] for k,vs in d["devices"].items() if "iOS" in k for v in vs if "iPhone" in v["name"]))')
-          xcodebuild -project Focal.xcodeproj -scheme Focal \
+          xcodebuild -project Lumiq.xcodeproj -scheme Lumiq \
             -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
-            -resultBundlePath build/FocalTests.xcresult \
-            SWIFT_ACTIVE_COMPILATION_CONDITIONS='DEBUG FOCAL_EVALUATION' CODE_SIGNING_ALLOWED=NO test
+            -resultBundlePath build/LumiqTests.xcresult \
+            SWIFT_ACTIVE_COMPILATION_CONDITIONS='DEBUG LUMIQ_EVALUATION' CODE_SIGNING_ALLOWED=NO test
       - name: Build native iPhone app without a distribution certificate
         script: |
           set -euo pipefail
-          xcodebuild -project Focal.xcodeproj -scheme Focal \
+          xcodebuild -project Lumiq.xcodeproj -scheme Lumiq \
             -configuration Release -destination 'generic/platform=iOS' \
-            -archivePath build/Focal.xcarchive \
-            SWIFT_ACTIVE_COMPILATION_CONDITIONS=FOCAL_EVALUATION CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO archive
+            -archivePath build/Lumiq.xcarchive \
+            SWIFT_ACTIVE_COMPILATION_CONDITIONS=LUMIQ_EVALUATION CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO archive
       - name: Package unsigned app for AltStore Classic to sign
         script: |
           set -euo pipefail
           python3 scripts/package_public_ipa.py \
-            --app build/Focal.xcarchive/Products/Applications/Focal.app \
+            --app build/Lumiq.xcarchive/Products/Applications/Lumiq.app \
             --output build/Lumiq-unsigned.ipa
     artifacts:
       - build/Lumiq-unsigned.ipa
-      - build/FocalTests.xcresult
+      - build/LumiqTests.xcresult
 
 
   ios-debug-sideload:
@@ -101,21 +101,21 @@ workflows:
         script: |
           set -euo pipefail
           SIMULATOR_ID=$(xcrun simctl list devices available --json | python3 -c 'import json,sys; d=json.load(sys.stdin); print(next(v["udid"] for k,vs in d["devices"].items() if "iOS" in k for v in vs if "iPhone" in v["name"]))')
-          xcodebuild -project Focal.xcodeproj -scheme Focal -configuration Debug \
+          xcodebuild -project Lumiq.xcodeproj -scheme Lumiq -configuration Debug \
             -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
             -resultBundlePath build/PublicDebugTests.xcresult CODE_SIGNING_ALLOWED=NO test
       - name: Archive non-secret Debug iPhone app
         script: |
           set -euo pipefail
           test ! -e LocalDeveloper/CloudComposition.local.json
-          xcodebuild -project Focal.xcodeproj -scheme Focal -configuration Debug \
-            -destination 'generic/platform=iOS' -archivePath build/Focal-PublicDebug.xcarchive \
+          xcodebuild -project Lumiq.xcodeproj -scheme Lumiq -configuration Debug \
+            -destination 'generic/platform=iOS' -archivePath build/Lumiq-PublicDebug.xcarchive \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO archive
       - name: Publish only a validated public Debug IPA
         script: |
           set -euo pipefail
           python3 scripts/package_public_ipa.py \
-            --app build/Focal-PublicDebug.xcarchive/Products/Applications/Focal.app \
+            --app build/Lumiq-PublicDebug.xcarchive/Products/Applications/Lumiq.app \
             --output build/Lumiq-Debug-unsigned.ipa
     artifacts:
       - build/Lumiq-Debug-unsigned.ipa
@@ -123,7 +123,7 @@ workflows:
 
 
   # PERSONAL ONLY: select main + manual start + Enable SSH/VNC access. Never publish this IPA.
-  # GEMINI_API_KEY must be Secret in the app-scoped focal_cloud_personal group.
+  # GEMINI_API_KEY must be Secret in the app-scoped lumiq_cloud_personal group.
   ios-cloud-personal:
     name: Lumiq - PRIVATE Debug Cloud Scan (SSH download only)
     instance_type: mac_mini_m2
@@ -131,7 +131,7 @@ workflows:
     environment:
       xcode: "16.4"
       groups:
-        - focal_cloud_personal
+        - lumiq_cloud_personal
       vars:
         GEMINI_MODEL: gemini-3.8-flash
     # No triggering, cache or publishing section: this workflow is manual-only.
@@ -147,7 +147,7 @@ workflows:
           set -euo pipefail
           test ! -e LocalDeveloper/CloudComposition.local.json
           SIMULATOR_ID=$(xcrun simctl list devices available --json | python3 -c 'import json,sys; d=json.load(sys.stdin); print(next(v["udid"] for k,vs in d["devices"].items() if "iOS" in k for v in vs if "iPhone" in v["name"]))')
-          env -u GEMINI_API_KEY xcodebuild -project Focal.xcodeproj -scheme Focal \
+          env -u GEMINI_API_KEY xcodebuild -project Lumiq.xcodeproj -scheme Lumiq \
             -configuration Debug -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
             -resultBundlePath build/PersonalCloudTests.xcresult CODE_SIGNING_ALLOWED=NO test
       - name: Verify live project model, build private Debug IPA and await SSH download
@@ -204,17 +204,17 @@ workflows:
       - name: Build native iPhone app with the key in Info.plist
         script: |
           set -euo pipefail
-          xcodebuild -project Focal.xcodeproj -scheme Focal \
+          xcodebuild -project Lumiq.xcodeproj -scheme Lumiq \
             -configuration Release -destination 'generic/platform=iOS' \
-            -archivePath build/Focal.xcarchive \
+            -archivePath build/Lumiq.xcarchive \
             LUMIQ_GEMINI_KEY="$LUMIQ_GEMINI_KEY" \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO archive
       - name: Package unsigned IPA for AltStore to sign
         script: |
           set -euo pipefail
           rm -rf build/Payload && mkdir -p build/Payload
-          cp -R build/Focal.xcarchive/Products/Applications/Focal.app build/Payload/
-          test -n "$(/usr/libexec/PlistBuddy -c 'Print :LumiqGeminiKey' build/Payload/Focal.app/Info.plist)"
+          cp -R build/Lumiq.xcarchive/Products/Applications/Lumiq.app build/Payload/
+          test -n "$(/usr/libexec/PlistBuddy -c 'Print :LumiqGeminiKey' build/Payload/Lumiq.app/Info.plist)"
           (cd build && zip -qry Lumiq-iPhone-AI.ipa Payload)
     artifacts:
       - build/Lumiq-iPhone-AI.ipa

@@ -25,7 +25,7 @@
   "portableTests": {
     "toolchain": "Swift 6.0.3",
     "platform": "Linux",
-    "command": "python3 scripts/test_framing_portable.py --swift /tmp/focal-swift/usr/bin/swift",
+    "command": "python3 scripts/test_framing_portable.py --swift /tmp/lumiq-swift/usr/bin/swift",
     "executed": 254,
     "failures": 0,
     "newContinuousRecoveryTests": 25,

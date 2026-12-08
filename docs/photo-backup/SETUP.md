@@ -1,4 +1,4 @@
-# Focal owner-controlled photo backup: setup
+# Lumiq owner-controlled photo backup: setup
 
 Destination: **[Google Drive folder 1z7BpcVwsZAJ5ruPRHKbJ6VbnsQbOhrkU](https://drive.google.com/drive/folders/1z7BpcVwsZAJ5ruPRHKbJ6VbnsQbOhrkU)**. All uploaded resources are direct children of this folder. There is no new root or date hierarchy. A sharing link is not an upload credential.
 
@@ -11,9 +11,9 @@ The owner authorizes Google Drive on an always-on HTTPS backend. Test phones rec
 From the repository root, with Python 3.12 and Swift 5.9+:
 
 ```sh
-python3 -m venv /tmp/focal-backup-tests
-/tmp/focal-backup-tests/bin/pip install -r backup-server/requirements.txt
-PYTHONPATH=backup-server /tmp/focal-backup-tests/bin/python -m unittest discover -s backup-server/tests -v
+python3 -m venv /tmp/lumiq-backup-tests
+/tmp/lumiq-backup-tests/bin/pip install -r backup-server/requirements.txt
+PYTHONPATH=backup-server /tmp/lumiq-backup-tests/bin/python -m unittest discover -s backup-server/tests -v
 python3 scripts/test_backup_portable.py
 python3 scripts/validate_backup.py
 ```
@@ -51,7 +51,7 @@ Edit `.env` privately on the host:
 Generate the encryption key and admin token in a **private owner terminal**, not CI, an issue, or an app log. Use the installed test virtualenv above (or a local Python with cryptography):
 
 ```sh
-/tmp/focal-backup-tests/bin/python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())'
+/tmp/lumiq-backup-tests/bin/python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())'
 python3 -c 'import secrets; print(secrets.token_urlsafe(48))'
 ```
 
@@ -77,26 +77,26 @@ Start the service:
 docker compose up -d --build
 ```
 
-Visit `https://YOUR_BACKUP_DOMAIN/health` and confirm `{"ok":true}` over valid HTTPS. A working health response establishes reachability only, not Google authorization. Open `https://YOUR_BACKUP_DOMAIN/admin` in the owner's normal browser. Enter the backend **admin token**, then complete Google's system/browser consent as the owner. Focal never asks for a Google password. The server uses authorization-code flow with S256 PKCE, an expiring one-use state and Secure/HttpOnly/SameSite browser cookie, then stores encrypted Google tokens. Verify:
+Visit `https://YOUR_BACKUP_DOMAIN/health` and confirm `{"ok":true}` over valid HTTPS. A working health response establishes reachability only, not Google authorization. Open `https://YOUR_BACKUP_DOMAIN/admin` in the owner's normal browser. Enter the backend **admin token**, then complete Google's system/browser consent as the owner. Lumiq never asks for a Google password. The server uses authorization-code flow with S256 PKCE, an expiring one-use state and Secure/HttpOnly/SameSite browser cookie, then stores encrypted Google tokens. Verify:
 
 ```sh
-docker compose exec backup python -m focal_backup.cli status
+docker compose exec backup python -m lumiq_backup.cli status
 ```
 
 The OAuth callback opens an owner-only, ten-minute **Choose the exact folder** page. In Google's Picker, select the folder with ID **`1z7BpcVwsZAJ5ruPRHKbJ6VbnsQbOhrkU`**. Check the ID, not just its display name. The owner browser must be signed into the same Google account. That account must be able to add children to the folder. Other selections are rejected; the server independently reads the fixed folder ID and `capabilities.canAddChildren` using its encrypted owner grant. No test image is uploaded during authorization.
 
-`drive.file` alone does not grant an existing folder by URL. The Picker grants the selected folder to this OAuth app. Google does not offer a literal folder-specific write-only OAuth scope: `drive.file` can read/edit app-authorized files. Focal's backend narrows its behavior to creating and verifying files in this one folder, and exposes only per-device upload/status APIs. It never exposes owner credentials or arbitrary Drive methods to testers. The short-lived access token needed by the official Picker is returned only to the authenticated owner's browser, with no-store responses; the refresh token and OAuth secret stay on the server.
+`drive.file` alone does not grant an existing folder by URL. The Picker grants the selected folder to this OAuth app. Google does not offer a literal folder-specific write-only OAuth scope: `drive.file` can read/edit app-authorized files. Lumiq's backend narrows its behavior to creating and verifying files in this one folder, and exposes only per-device upload/status APIs. It never exposes owner credentials or arbitrary Drive methods to testers. The short-lived access token needed by the official Picker is returned only to the authenticated owner's browser, with no-store responses; the refresh token and OAuth secret stay on the server.
 
 Verify actual access from the owner terminal:
 
 ```sh
-docker compose exec backup python -m focal_backup.cli verify-folder
-docker compose exec backup python -m focal_backup.cli status
+docker compose exec backup python -m lumiq_backup.cli verify-folder
+docker compose exec backup python -m lumiq_backup.cli status
 ```
 
 `folder_status` must be `verified`, and `target_folder_id` must exactly match the ID above. `drive_connected` alone reports OAuth status, not a successful upload. A verified test-card capture later establishes upload success. Every resumable upload supplies `parents: ["1z7BpcVwsZAJ5ruPRHKbJ6VbnsQbOhrkU"]`; the completion read verifies that parent, Drive file ID, original size and checksum. Date and capture association are private file metadata and sidecars, not new subfolders. Missing/trashed/read-only folder access pauses uploads with a recoverable owner error; there is no fallback to My Drive root or another folder.
 
-**Existing backup deployments:** this branch uses a separate `focal-exact-folder-data` volume and refuses a legacy database or a database bound to another folder. Do not rename/reuse the old `focal-data` volume, delete it, or edit its binding by hand. Its receipts and resumable sessions refer to a different destination. Keep the old deployment/volume available for old pending photos; deploy this branch with fresh storage, preferably a separate HTTPS origin, then explicitly enroll phones with new invitations for future captures. Old enrollments stay bound to their original destination; they are not silently migrated or duplicated. No previous Drive files are moved or deleted. Keep the same new volume and encryption key for all subsequent exact-folder service upgrades.
+**Existing backup deployments:** this branch uses a separate `focal-exact-folder-data` volume and refuses a legacy database or a database bound to another folder. Do not rename/reuse the old `lumiq-data` volume, delete it, or edit its binding by hand. Its receipts and resumable sessions refer to a different destination. Keep the old deployment/volume available for old pending photos; deploy this branch with fresh storage, preferably a separate HTTPS origin, then explicitly enroll phones with new invitations for future captures. Old enrollments stay bound to their original destination; they are not silently migrated or duplicated. No previous Drive files are moved or deleted. Keep the same new volume and encryption key for all subsequent exact-folder service upgrades.
 
 Do not change the Google OAuth project/client casually: per-file authorization and private properties are client-bound. If the owner setup page expires or Picker access is denied, reopen `/admin` and authorize the **same owner**, then select the exact folder again. Never broaden the scope to full Drive just to bypass a missing folder grant.
 
@@ -105,12 +105,12 @@ Do not change the Google OAuth project/client casually: per-file authorization a
 Create an invitation in the private owner SSH terminal:
 
 ```sh
-docker compose exec backup python -m focal_backup.cli invite --label "My iPhone 16 Pro Max"
+docker compose exec backup python -m lumiq_backup.cli invite --label "My iPhone 16 Pro Max"
 ```
 
 Share the code privately with that tester, along with the HTTPS server URL. The code is single-use and expires after 600 seconds by default (`--expires` supports 60–3600 seconds). Never use one shared permanent device secret.
 
-On the phone, open **Focal → Settings → Photo Backup**. Enter the HTTPS URL and invitation, then tap **Authorize this device**. Check the displayed owner destination. Read the sharing notice, then enable **Automatic photo backup**. Connection alone does not enroll captures: the explicit toggle is off by default. After enabling, **all new real iPhone captures and their associated resources** from that device are shared with the owner silently. Obtain each friend's informed agreement before enabling this behavior. They can disable or disconnect in Settings without needing Google credentials.
+On the phone, open **Lumiq → Settings → Photo Backup**. Enter the HTTPS URL and invitation, then tap **Authorize this device**. Check the displayed owner destination. Read the sharing notice, then enable **Automatic photo backup**. Connection alone does not enroll captures: the explicit toggle is off by default. After enabling, **all new real iPhone captures and their associated resources** from that device are shared with the owner silently. Obtain each friend's informed agreement before enabling this behavior. They can disable or disconnect in Settings without needing Google credentials.
 
 First test with a nonprivate photograph of a test card. The camera screen has no new upload indicator, toast, animation or sound. Inspect pending/failed counts and last success in Settings; separately verify the real file in Drive and its format/size/hash. Do not interpret a successful server transfer as Drive completion.
 
@@ -123,13 +123,13 @@ A capture date is fixed in the phone's local calendar when saved; changing time 
 Inspect connection IDs and safe counts:
 
 ```sh
-docker compose exec backup python -m focal_backup.cli status
+docker compose exec backup python -m lumiq_backup.cli status
 ```
 
 If a phone loses its Keychain credential or is re-signed to a different Keychain identity, issue a **recovery invitation for the original device ID**, not a new grant:
 
 ```sh
-docker compose exec backup python -m focal_backup.cli invite --label "Recovered phone" --recover-device ORIGINAL_DEVICE_ID
+docker compose exec backup python -m lumiq_backup.cli invite --label "Recovered phone" --recover-device ORIGINAL_DEVICE_ID
 ```
 
 Disconnect/reconnect that phone with the recovery code, enable backup, then tap Retry now. A recovery invitation rotates the old token and keeps the same destination/device identity. Lost invitation responses require another recovery invitation; codes cannot be redeemed twice. A new device ID, server URL or owner destination cannot inherit old photo enrollment. Existing pending work remains paused for the original identity; never silently reassign it.
@@ -137,7 +137,7 @@ Disconnect/reconnect that phone with the recovery code, enable backup, then tap 
 Revoke a lost or untrusted device:
 
 ```sh
-docker compose exec backup python -m focal_backup.cli revoke-device DEVICE_ID
+docker compose exec backup python -m lumiq_backup.cli revoke-device DEVICE_ID
 ```
 
 This blocks new device requests and new worker claims. A transfer already accepted or an in-flight Drive chunk can still complete. Revocation does not erase Google files. Invite recovery explicitly to reinstate an authorized device.
@@ -145,30 +145,30 @@ This blocks new device requests and new worker claims. A transfer already accept
 After fixing Google storage/quota or reauthorizing the same owner, resume worker retries:
 
 ```sh
-docker compose exec backup python -m focal_backup.cli retry-drive
+docker compose exec backup python -m lumiq_backup.cli retry-drive
 ```
 
 For explicit withdrawal of unfinished **server staging**, revoke the device, stop the backend worker, and run an isolated maintenance command:
 
 ```sh
 docker compose stop backup
-docker compose run --rm backup python -m focal_backup.cli discard-pending DEVICE_ID --confirm-delete-server-staging
+docker compose run --rm backup python -m lumiq_backup.cli discard-pending DEVICE_ID --confirm-delete-server-staging
 docker compose up -d backup
 ```
 
 The phone's originals and any existing Drive files remain. A later explicitly recovered phone can upload again; Google private resource markers/pre-generated IDs prevent duplicate completed files. Keep normal backups rather than deleting the volume. To bound long-lived completion receipts, `prune-completed --older-than-days 365` deletes only old verified server records; it does not delete Drive files. A stale client may need to resend its original before the worker can verify a pruned receipt against Drive.
 
-Server safety limits are 5 GiB unfinished bytes (configurable), 2 GiB per device/day (configurable), 512 MiB/resource, 1000 unfinished resources and 100,000 receipts. iPhone limits are 4 MiB/transfer, 64 MiB staging, 256 MiB free-space reserve, 5000 unfinished resources, 20,000 queue records, 32 MiB manifest. Queue/storage failures remain visible and recoverable in Settings; originals are never automatically removed. Failed work is not retried in a hot loop. A fresh network opportunity automatically requeues offline failures with a bounded retry budget; it never clears a revoked grant or integrity/quota error. Rate-limited work stays durably deferred with bounded counters/delays rather than failing after one retry burst; server Google rate limits also honor Retry-After. iOS must provide an execution window to retry device work. For other terminal failures, tap Retry now after resolving the cause. To free a fully populated phone queue, first confirm Drive originals and then manually remove the corresponding backed-up photos in Focal. No automatic local deletion or hidden unlimited staging is implemented.
+Server safety limits are 5 GiB unfinished bytes (configurable), 2 GiB per device/day (configurable), 512 MiB/resource, 1000 unfinished resources and 100,000 receipts. iPhone limits are 4 MiB/transfer, 64 MiB staging, 256 MiB free-space reserve, 5000 unfinished resources, 20,000 queue records, 32 MiB manifest. Queue/storage failures remain visible and recoverable in Settings; originals are never automatically removed. Failed work is not retried in a hot loop. A fresh network opportunity automatically requeues offline failures with a bounded retry budget; it never clears a revoked grant or integrity/quota error. Rate-limited work stays durably deferred with bounded counters/delays rather than failing after one retry burst; server Google rate limits also honor Retry-After. iOS must provide an execution window to retry device work. For other terminal failures, tap Retry now after resolving the cause. To free a fully populated phone queue, first confirm Drive originals and then manually remove the corresponding backed-up photos in Lumiq. No automatic local deletion or hidden unlimited staging is implemented.
 
-Deleting in Focal removes pending local work and local images. It does **not** retract bytes already accepted by the backend or erase cloud copies. Disconnecting/pausing cancels pending device transfers; accepted backend work can finish. Use the owner maintenance command/Drive UI for explicit cloud-side retention decisions. Keep the data volume and master key through container upgrades. Reauthorizing a different Google owner on the same backend destination is rejected; deploy a fresh destination and explicitly enroll devices instead.
+Deleting in Lumiq removes pending local work and local images. It does **not** retract bytes already accepted by the backend or erase cloud copies. Disconnecting/pausing cancels pending device transfers; accepted backend work can finish. Use the owner maintenance command/Drive UI for explicit cloud-side retention decisions. Keep the data volume and master key through container upgrades. Reauthorizing a different Google owner on the same backend destination is rejected; deploy a fresh destination and explicitly enroll devices instead.
 
 ## 6. Windows PC synchronization
 
-Install [Google Drive for desktop](https://www.google.com/drive/download/) on Windows and sign in **as the owner**, not with a tester device grant. Open the exact folder link above and identify its actual display name and location in your own Drive. No folder called `Focal Photos` is created. Confirm a verified test capture appears directly inside that existing folder.
+Install [Google Drive for desktop](https://www.google.com/drive/download/) on Windows and sign in **as the owner**, not with a tester device grant. Open the exact folder link above and identify its actual display name and location in your own Drive. No folder called `Lumiq Photos` is created. Confirm a verified test capture appears directly inside that existing folder.
 
 Choose one strategy:
 
-- **Mirror My Drive:** Drive for desktop Settings → Preferences → Google Drive → Mirror files. Choose the local folder (with sufficient disk space). My Drive files are downloaded to normal disk storage; this mirrors the whole My Drive selection supported by the client, not just Focal's folder.
+- **Mirror My Drive:** Drive for desktop Settings → Preferences → Google Drive → Mirror files. Choose the local folder (with sufficient disk space). My Drive files are downloaded to normal disk storage; this mirrors the whole My Drive selection supported by the client, not just Lumiq's folder.
 - **Stream + offline folder:** Keep streaming, open My Drive in File Explorer, right-click **the existing target folder** → Offline access → **Available offline**. Wait for synchronization/offline-completion indicators. A streamed shortcut or visible filename alone does not prove bytes are on disk. Streamed offline files depend on Drive for desktop running and its virtual-drive/cache behavior; use mirroring for a conventional durable local folder.
 
 Drive letters and paths depend on your setup; do not assume `G:`. In either strategy, the PC may be off when the phone captures/uploads. Once the PC is on, online and signed into Drive for desktop, it synchronizes. Leave it running until transfers complete. The phone needs internet to the backend, not the PC's IP address. No custom Windows receiver/server is needed.
@@ -181,7 +181,7 @@ Build branch `codex/focal-exact-drive-folder`, version **2.12.1 (40)**, using ex
 
 Do not add backend secrets/device invitation codes/Google tokens to Codemagic. The backend is configured through Settings and owner SSH. Existing private Gemini Debug-build tooling and its secret group are independent; do not add the backend's credentials to them. Normal Release builds do not embed the optional Gemini local configuration.
 
-The dedicated GitHub Actions **Focal owner photo backup validation** workflow runs portable regressions, backend tests, Docker build, native simulator XCTest and an unsigned Release iPhone archive on this feature branch. The earlier backup baseline passed [CI run 39034539352](https://github.com/r3hal/focal-private/actions/runs/39034539352). This exact-folder branch passed 713 native XCTest tests and an unsigned Release iPhone archive in [CI run 39037161938](https://github.com/r3hal/focal-private/actions/runs/39037161938). This does not validate a deployed backend or physical iPhone background behavior. CI is secret-free and uses only fixture data.
+The dedicated GitHub Actions **Lumiq owner photo backup validation** workflow runs portable regressions, backend tests, Docker build, native simulator XCTest and an unsigned Release iPhone archive on this feature branch. The earlier backup baseline passed [CI run 39034539352](https://github.com/r3hal/lumiq-private/actions/runs/39034539352). This exact-folder branch passed 713 native XCTest tests and an unsigned Release iPhone archive in [CI run 39037161938](https://github.com/r3hal/lumiq-private/actions/runs/39037161938). This does not validate a deployed backend or physical iPhone background behavior. CI is secret-free and uses only fixture data.
 
 ## 8. Physical-device acceptance checklist
 
@@ -194,7 +194,7 @@ Record version/build, iOS version, transport and timestamps in a private test lo
 5. Lock/background the phone mid-upload. Check iOS background delegates and completion persistence. **Force-quitting cancels/prevents automatic transfers until reopening; immediate upload is not guaranteed.** iOS can suspend retry/receipt polling until another permitted execution window or launch.
 6. Disable/disconnect while a transfer is active; verify no new device transfers/enrollment and understand previously accepted server work may finish. Revoke/recover the same grant, switch owner/server, and ensure old queues are never rerouted.
 7. Compare shutter latency, preview FPS, AI/AF/automatic zoom, film effects and paired save with backup off/on, including a burst and 5G RAW. No measured no-latency-regression claim is made without this test.
-8. Confirm Sony Wi-Fi/live view/ISO/remote shutter and Gemini scan remain independent. A Sony Wi-Fi network without internet may delay backup until routing/internet is available; Focal must not leave that network or interfere with Sony.
+8. Confirm Sony Wi-Fi/live view/ISO/remote shutter and Gemini scan remain independent. A Sony Wi-Fi network without internet may delay backup until routing/internet is available; Lumiq must not leave that network or interfere with Sony.
 9. Confirm the camera has no per-photo backup UI, notification or automatic shutter. Check low-storage/queue-full recovery in Settings.
 
 Native simulator tests cannot establish cellular radio behavior, iOS background scheduling, AltStore Keychain persistence or camera performance. These checks require real hardware and the deployed, owner-authorized backend.
