@@ -12,7 +12,6 @@ import kotlin.math.max
 import kotlin.math.pow
 import kotlin.random.Random
 
-/** Edit settings; the same names and ranges as the iPhone EditRecipe. */
 data class EditRecipe(
     val exposure: Double = 0.0,
     val contrast: Double = 1.0,
@@ -25,7 +24,6 @@ data class EditRecipe(
     val quarterTurns: Int = 0,
 )
 
-/** Film looks ported from the iPhone FilmLook presets (parameters the Android renderer supports). */
 enum class Look(val title: String, val recipe: EditRecipe) {
     Original("Original", EditRecipe()),
     Cine("Cine", EditRecipe(contrast = 1.08, saturation = 0.85, warmth = -0.08, grain = 0.08)),
@@ -46,22 +44,17 @@ enum class Look(val title: String, val recipe: EditRecipe) {
 object ImageEditor {
     fun colorMatrix(r: EditRecipe): ColorMatrix {
         val result = ColorMatrix()
-        // Exposure in stops.
         val gain = 2.0.pow(r.exposure).toFloat()
         result.postConcat(ColorMatrix(floatArrayOf(gain, 0f, 0f, 0f, 0f, 0f, gain, 0f, 0f, 0f, 0f, 0f, gain, 0f, 0f, 0f, 0f, 0f, 1f, 0f)))
-        // Contrast around mid grey.
         val c = r.contrast.toFloat()
         val o = 128f * (1 - c)
         result.postConcat(ColorMatrix(floatArrayOf(c, 0f, 0f, 0f, o, 0f, c, 0f, 0f, o, 0f, 0f, c, 0f, o, 0f, 0f, 0f, 1f, 0f)))
-        // Saturation.
         result.postConcat(ColorMatrix().apply { setSaturation(r.saturation.toFloat()) })
-        // Warmth (amber ↔ blue) and tint (magenta ↔ green).
         val warm = r.warmth.toFloat() * 0.16f
         val tint = r.tint.toFloat() * 0.10f
         result.postConcat(
             ColorMatrix(floatArrayOf(1 + warm, 0f, 0f, 0f, 0f, 0f, 1 - tint, 0f, 0f, 0f, 0f, 0f, 1 - warm, 0f, 0f, 0f, 0f, 0f, 1f, 0f)),
         )
-        // Fade lifts the blacks.
         val f = r.fade.toFloat()
         val keep = 1 - f * 0.3f
         val lift = 255f * f * 0.12f
@@ -93,7 +86,6 @@ object ImageEditor {
     }
 
     private fun addGrain(bitmap: Bitmap, amount: Double) {
-        // Tiled noise keeps this fast on full-resolution photos.
         val tile = 128
         val noise = Bitmap.createBitmap(tile, tile, Bitmap.Config.ARGB_8888)
         val random = Random(7)

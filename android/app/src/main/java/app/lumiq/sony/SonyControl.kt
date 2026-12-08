@@ -2,8 +2,6 @@ package app.lumiq.sony
 
 import org.json.JSONArray
 
-// Port of SonyControlPolicy.swift, SonyFocusWorkflow.swift and SonyRemoteSnapshot.swift.
-
 data class SonyControlState(val cameraStatus: String? = null, val focusStatus: String? = null, val availableMethods: Set<String>? = null) {
     val captureBusy: Boolean
         get() = cameraStatus in setOf("StillCapturing", "StillSaving", "MovieRecording", "AudioRecording", "IntervalRecording", "NotReady", "ContentsTransfer")
@@ -26,7 +24,6 @@ data class SonyControlState(val cameraStatus: String? = null, val focusStatus: S
 }
 
 object SonyMethodCapabilities {
-    /** Method names from getMethodTypes: entries shaped [name, [params], [results], version]. */
     fun names(result: JSONArray): Set<String> {
         val names = HashSet<String>()
         fun walk(value: Any?) {
@@ -53,10 +50,6 @@ class SonyReconnectPolicy {
 
 private fun strings(a: JSONArray?): Set<String> = a?.let { (0 until it.length()).mapNotNull { i -> it.opt(i) as? String }.toSet() }.orEmpty()
 
-/**
- * Exactly one shutter command per user action. A pending capture uses awaitTakePicture; actTakePicture is
- * never re-sent after a timeout.
- */
 object SonyCaptureWorkflow {
     fun take(call: SonyCall, supported: Set<String> = emptySet(), active: () -> Boolean, wait: (Long) -> Unit = { Thread.sleep(it) }): List<String> {
         fun check() { if (!active()) throw SonyCancelled() }
@@ -89,7 +82,6 @@ object SonyCaptureWorkflow {
         try {
             if (halfPress) {
                 try { result("actHalfPressShutter"); halfPressed = true } catch (e: SonyAPIError) {
-                    // Optional AF preparation was refused (5/12); a normal capture can still work.
                     if (e.code != 5 && e.code != 12) throw e
                 }
                 if (halfPressed && "getEvent" in methods) {
@@ -118,7 +110,6 @@ object SonyCaptureWorkflow {
     }
 }
 
-/** User-requested Sony autofocus (half-press, wait for lock, release). */
 object SonyFocusWorkflow {
     fun trigger(call: SonyCall, supported: Set<String>, active: () -> Boolean, wait: (Long) -> Unit = { Thread.sleep(it) }): String {
         fun check() { if (!active()) throw SonyCancelled() }
@@ -157,7 +148,6 @@ object SonyFocusWorkflow {
     }
 }
 
-/** One confirmed camera/mode snapshot. Event omissions never mean removal. */
 data class SonyRemoteSnapshot(
     val methods: Set<String> = emptySet(),
     val supported: Set<String> = emptySet(),
@@ -209,7 +199,6 @@ data class SonyRemoteSnapshot(
         return next
     }
 
-    /** Call only after checking the exposure mode; a mode change needs a new snapshot. */
     fun applyEvent(values: JSONArray, includeMethods: Boolean = true): SonyRemoteSnapshot {
         val event = SonyControlState.from(values)
         var next = copy(control = control.copy(
@@ -257,7 +246,6 @@ object SonySnapshotWorkflow {
         } else initialEvents?.let { SonyEventValues.telemetry(it).mode }
         check()
         if (firstMode != null && firstMode != previous.telemetry.mode) {
-            // Only the new-mode candidate loses old-mode choices; the published snapshot stays intact.
             next = next.copy(writeRestrictions = emptyMap(), settings = next.settings.mapValues { (setting, s) ->
                 val cleared = s.copy(choices = emptyList(), choicesReported = false)
                 val c = s.current
@@ -280,7 +268,6 @@ object SonySnapshotWorkflow {
                 check(); next = next.merge(setting, SonyRemoteSettingState.failure(e))
             }
         }
-        // A mode change during this multi-request read invalidates the whole candidate.
         if ("getExposureMode" in methods) {
             val finalMode = request("getExposureMode").opt(0) as? String
             check()
@@ -299,7 +286,6 @@ object SonySnapshotWorkflow {
     }
 }
 
-/** Short (non-long-poll) getEvent: the same client also carries shutter and settings commands. */
 class SonyRemotePollPolicy {
     var nextEvent = 0L; private set
     var nextSnapshot = 0L; private set
@@ -310,7 +296,6 @@ class SonyRemotePollPolicy {
     fun backoff(snapshot: Boolean, atMs: Long) { if (snapshot) snapshotRead(atMs) else eventRead(atMs) }
     fun success() { hardFailures = 0 }
 
-    /** True once the camera has been unreachable three times in a row without live frames. */
     fun failed(error: Throwable, recentLiveFrame: Boolean): Boolean {
         if (error !is SonyNetworkError || recentLiveFrame) return false
         hardFailures++

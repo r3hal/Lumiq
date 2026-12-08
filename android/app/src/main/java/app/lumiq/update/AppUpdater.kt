@@ -55,7 +55,6 @@ sealed class UpdateError(val userMessage: String) : Exception(userMessage) {
 }
 
 sealed interface UpdateState {
-    /** Nothing to show. */
     object Idle : UpdateState
     object Checking : UpdateState
     object UpToDate : UpdateState
@@ -64,18 +63,10 @@ sealed interface UpdateState {
         val fraction: Float? get() = if (total > 0) (downloaded.toFloat() / total).coerceIn(0f, 1f) else null
     }
     data class Verifying(val update: AvailableUpdate) : UpdateState
-    /** Verified APK on disk; [needsPermission] when "Install unknown apps" must be allowed first. */
     data class ReadyToInstall(val update: AvailableUpdate, val file: File, val needsPermission: Boolean) : UpdateState
     data class Failed(val message: String, val update: AvailableUpdate?) : UpdateState
 }
 
-/**
- * Optional in-app updates from GitHub Releases (Android personal builds only).
- *
- * Checks [BuildConfig.UPDATE_REPO] for a release tagged `android-b<versionCode>` that is newer than this
- * build, downloads its APK into app cache, verifies size, SHA-256, package name, versionCode and signing
- * certificate, then hands the file to Android's own package installer. Nothing is installed silently.
- */
 class AppUpdater(context: Context) {
     private val context = context.applicationContext
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -89,16 +80,13 @@ class AppUpdater(context: Context) {
     val isEnabled: Boolean get() = BuildConfig.UPDATE_REPO.isNotBlank()
     val isBusy: Boolean get() = job?.isActive == true
 
-    /** App start: silent unless a newer version exists. */
     fun checkAutomatically() = check(interactive = false)
 
-    /** Settings › Check for Updates: reports progress, "up to date" and errors. */
     fun checkNow() = check(interactive = true)
 
     private fun check(interactive: Boolean) {
         if (!isEnabled) return
         if (isBusy) {
-            // A tap in Settings takes over a silent start-up check; anything else is already on screen.
             if (interactive && silentCheckRunning) job?.cancel() else return
         }
         if (interactive) state = UpdateState.Checking
@@ -124,7 +112,6 @@ class AppUpdater(context: Context) {
         }
     }
 
-    /** "Update Now": download, verify, then open Android's install prompt. */
     fun download(update: AvailableUpdate) {
         if (isBusy) return
         state = UpdateState.Downloading(update, 0, update.apk.size)
@@ -141,7 +128,6 @@ class AppUpdater(context: Context) {
         }
     }
 
-    /** Re-run whatever failed: the download when a release is known, otherwise the check. */
     fun retry() {
         when (val s = state) {
             is UpdateState.Failed -> if (s.update != null) download(s.update) else checkNow()
@@ -149,14 +135,12 @@ class AppUpdater(context: Context) {
         }
     }
 
-    /** "Later", "Close" or "Cancel": stops any download and hides the dialog. The app keeps working normally. */
     fun dismiss() {
         job?.cancel()
         job = null
         state = UpdateState.Idle
     }
 
-    /** Opens the system installer, or the "Install unknown apps" switch for Lumiq when it is still off. */
     fun install() {
         val ready = state as? UpdateState.ReadyToInstall ?: return
         if (!canInstall()) {
@@ -182,8 +166,6 @@ class AppUpdater(context: Context) {
 
     private fun canInstall(): Boolean = context.packageManager.canRequestPackageInstalls()
 
-    // region Network
-
     private fun fetchNewest(): AvailableUpdate? {
         requireNetwork()
         val connection = open("https://api.github.com/repos/${BuildConfig.UPDATE_REPO}/releases?per_page=30", "application/vnd.github+json")
@@ -206,7 +188,6 @@ class AppUpdater(context: Context) {
         val expectedHash = expectedSha256(update)
         directory.mkdirs()
         val target = File(directory, "lumiq-${update.versionCode}.apk")
-        // A verified APK from an earlier attempt (for example when the installer was cancelled) is reused.
         if (target.isFile && target.length() == update.apk.size && sha256(target) == expectedHash) {
             verifyPackage(target, update)
             return target
@@ -265,7 +246,6 @@ class AppUpdater(context: Context) {
         if (current.update == update) state = UpdateState.Downloading(update, downloaded, total)
     }
 
-    /** GitHub's own asset digest when present, otherwise the workflow's .sha256 file; both must agree. */
     private fun expectedSha256(update: AvailableUpdate): String {
         val fromGitHub = UpdateLogic.sha256FromDigest(update.apk.digest)
         val fromFile = update.checksum?.let { asset ->
@@ -316,11 +296,6 @@ class AppUpdater(context: Context) {
 
     private fun isOutOfSpace(e: Exception) = e.message?.contains("ENOSPC") == true || e.message?.contains("No space left") == true
 
-    // endregion
-
-    // region Verification
-
-    /** The APK must be Lumiq, newer than this build and signed with the same certificate as this install. */
     private fun verifyPackage(file: File, update: AvailableUpdate) {
         val pm = context.packageManager
         val archive = archiveInfo(pm, file) ?: throw UpdateError.NotLumiq
@@ -329,7 +304,6 @@ class AppUpdater(context: Context) {
         if (archiveCode != update.versionCode.toLong() || archiveCode <= currentVersionCode) throw UpdateError.NotLumiq
         val installed = certificateHashes(installedInfo(pm))
         val downloaded = certificateHashes(archive)
-        // Android refuses an update signed with another key; checking here gives a clear message first.
         if (installed.isNotEmpty() && downloaded.isNotEmpty() && installed != downloaded) throw UpdateError.WrongSignature
     }
 
@@ -377,15 +351,12 @@ class AppUpdater(context: Context) {
         return UpdateLogic.hex(digest.digest())
     }
 
-    /** Deletes partial downloads and APKs that are not newer than the installed build. */
     private fun removeStaleDownloads() {
         directory.listFiles()?.forEach { file ->
             val code = Regex("^lumiq-(\\d+)\\.apk$").matchEntire(file.name)?.groupValues?.get(1)?.toIntOrNull()
             if (code == null || code <= currentVersionCode) file.delete()
         }
     }
-
-    // endregion
 
     private companion object {
         const val SPACE_MARGIN = 20L * 1024 * 1024

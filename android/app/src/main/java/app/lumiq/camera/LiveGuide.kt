@@ -11,7 +11,6 @@ import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.max
 
-/** One reading of the classic on-device live guide. */
 data class GuideReading(
     val subject: NRect?,
     val label: String?,
@@ -22,11 +21,6 @@ data class GuideReading(
     val technique: String,
 )
 
-/**
- * Classic live guide: finds the main subject on-device (ML Kit, offline) and
- * guides it onto a rule-of-thirds point, like the iPhone guide does with Vision.
- * Runs on the camera analysis thread.
- */
 class LiveGuide {
     private val detector = ObjectDetection.getClient(
         ObjectDetectorOptions.Builder()
@@ -66,7 +60,6 @@ class LiveGuide {
         val subject = smoothed ?: return GuideReading(null, null, 0.5, 0.5, "Point at a subject", false, "")
         val label = best?.labels?.maxByOrNull { it.confidence }?.text?.lowercase()?.takeIf { it.isNotBlank() } ?: "subject"
 
-        // Large subjects are centered; others go to the nearest thirds point (with hysteresis).
         val large = subject.width > 0.55 || subject.height > 0.55
         val chosen: Pair<Double, Double> = if (large) 0.5 to 0.5 else {
             val points = listOf(1.0 / 3 to 1.0 / 3, 2.0 / 3 to 1.0 / 3, 1.0 / 3 to 2.0 / 3, 2.0 / 3 to 2.0 / 3)
@@ -86,7 +79,6 @@ class LiveGuide {
         val text = when {
             ready -> "Hold it there · Ready"
             else -> {
-                // Moving the phone left moves the subject right in the frame.
                 val parts = ArrayList<String>()
                 if (abs(dx) > 0.04) parts.add(if (dx < 0) "left" else "right")
                 if (abs(dy) > 0.04) parts.add(if (dy < 0) "up" else "down")

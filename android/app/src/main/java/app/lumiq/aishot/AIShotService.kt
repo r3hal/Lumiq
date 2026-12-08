@@ -17,7 +17,6 @@ import java.util.concurrent.Callable
 import kotlin.math.max
 import kotlin.math.min
 
-/** Normalized rectangle (0–1, top-left origin) in viewfinder coordinates. */
 data class NRect(val x: Double, val y: Double, val width: Double, val height: Double) {
     val midX get() = x + width / 2
     val midY get() = y + height / 2
@@ -25,11 +24,6 @@ data class NRect(val x: Double, val y: Double, val width: Double, val height: Do
     val maxY get() = y + height
 }
 
-/**
- * One AI decision for the current view (tap ✦ → marked shot). `frame` is the part
- * of the visible viewfinder that should become the photo. Width == height in
- * normalized units means it has the same shape as the viewfinder.
- */
 data class AIShotSuggestion(
     val subject: String,
     val tip: String,
@@ -37,7 +31,6 @@ data class AIShotSuggestion(
     val frame: NRect,
     val zoom: Double,
     val provider: String,
-    /** Camera settings for this shot, when the camera's settings can be set (Sony). */
     val advice: SettingsAdvice? = null,
 )
 
@@ -45,6 +38,7 @@ sealed class AIShotError(val userMessage: String) : Exception(userMessage) {
     object NotConfigured : AIShotError("AI Shot is not available in this build (no AI key was built in).")
     object NoFrame : AIShotError("No camera frame yet. Try again.")
     object Offline : AIShotError("No internet connection.")
+    object CameraWifiOnly : AIShotError("No internet: the camera's Wi-Fi has none. Turn on mobile data for AI Shot.")
     object Timeout : AIShotError("The AI took too long. Tap ↻ to retry.")
     object Unauthorized : AIShotError("The built-in AI key was refused. Install the latest Lumiq update.")
     object Quota : AIShotError("Free AI limit reached for now. Try again in a minute.")
@@ -59,15 +53,11 @@ class AIShotRequest(
     val zoom: Double,
     val minimumZoom: Double,
     val maximumZoom: Double,
-    /** Rules learned from Lumiq users' results (see AIShotLearning); may be empty. */
     val guidance: List<String> = emptyList(),
-    /** The photographer zooms the lens by hand (Sony): the app cannot zoom, but the crop may still be tighter. */
     val zoomsByHand: Boolean = false,
-    /** The camera settings the AI may recommend (Sony); null for the phone camera. */
     val settings: SettingsContext? = null,
 )
 
-/** Pure parsing and validation, shared with unit tests. Mirrors ai-server/src/index.js. */
 object AIShotLogic {
     fun prompt(r: AIShotRequest): String =
         "You are a world-class photographer standing behind someone holding a phone camera. Look at this live camera view and pick " +
@@ -85,7 +75,6 @@ object AIShotLogic {
 
     private fun fmt(v: Double, digits: Int) = String.format(Locale.US, "%.${digits}f", v)
 
-    /** Response of the Lumiq AI server (already normalized there, validated again here). */
     fun parseServer(body: String, r: AIShotRequest): AIShotSuggestion {
         val root = runCatching { JSONObject(body) }.getOrNull() ?: throw AIShotError.InvalidResponse
         val frame = root.optJSONObject("frame") ?: throw AIShotError.InvalidResponse
@@ -110,7 +99,6 @@ object AIShotLogic {
         return if (value.isFinite()) value else null
     }
 
-    /** A model's JSON text with box_2d = [ymin, xmin, ymax, xmax] on a 0–1000 (or 0–1) scale. */
     fun parseModelJson(text: String, r: AIShotRequest, provider: String): AIShotSuggestion {
         val start = text.indexOf('{')
         val end = text.lastIndexOf('}')
@@ -137,7 +125,6 @@ object AIShotLogic {
         )
     }
 
-    /** Fits the crop to the viewfinder shape and keeps it reachable and on screen. */
     fun validated(raw: AIShotSuggestion, r: AIShotRequest, fitShape: Boolean = false): AIShotSuggestion {
         val f = raw.frame
         if (listOf(f.x, f.y, f.width, f.height).any { !it.isFinite() } || f.width <= 0 || f.height <= 0) {
@@ -162,7 +149,6 @@ object AIShotLogic {
         return if (flat.length > maximum) flat.take(maximum - 1) + "…" else flat
     }
 
-    /** The answer text of an OpenAI-style chat completion (Groq). */
     fun openAIText(body: String): String {
         val root = runCatching { JSONObject(body) }.getOrNull() ?: throw AIShotError.InvalidResponse
         return root.optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")?.optString("content", "")
@@ -192,18 +178,11 @@ object AIShotLogic {
         else -> AIShotError.Server(status)
     }
 
-    /** Errors where another model (or a moment later) may still succeed. */
     fun tryNextModel(e: AIShotError): Boolean =
         e is AIShotError.Quota || e is AIShotError.Busy || e is AIShotError.Timeout || e is AIShotError.InvalidResponse ||
             (e is AIShotError.Server && (e.code == 400 || e.code == 404))
 }
 
-/**
- * Requests tried in order, each with its read timeout (ms). Measured with AI Shot's own request on the
- * free key (Nov 2026): gemini-flash-lite-latest answers in about 1–4 s but is often "busy" (HTTP 503),
- * and a busy answer comes back within a second, so it is simply asked again; gemini-flash-latest often
- * hangs or is over quota; the Gemma model is often busy. See [ModelRace] for how they are run.
- */
 val GEMINI_MODELS = listOf(
     "gemini-flash-lite-latest" to 6_000,
     GROQ_MODEL to 5_000,
@@ -214,18 +193,8 @@ val GEMINI_MODELS = listOf(
     "gemini-flash-lite-latest" to 6_000,
 )
 
-/**
- * Groq's vision model (Qwen 3.8 27B), about 1.5 s per answer. Its free tier allows only about three photos
- * a minute for the whole app, so it is not asked first: it runs when Gemini has not answered within
- * [ModelRace]'s hedge time or answered busy, and is skipped for a while once its limit is reached.
- */
 const val GROQ_MODEL = "groq:qwen/qwen3.8-27b"
 
-/**
- * A model that is out of quota or timed out is skipped for a while, so the next AI Shot does not wait on
- * it again. "Busy" (503) does not count: it comes back fast and the next try often works.
- * Shared by the whole app process.
- */
 class ModelCooldown(private val seconds: Double = 120.0) {
     private val until = HashMap<String, Double>()
 
@@ -235,7 +204,6 @@ class ModelCooldown(private val seconds: Double = 120.0) {
 
     @Synchronized fun succeeded(model: String) { until.remove(model) }
 
-    /** [models] without the ones cooling down; when every model is cooling, the first is tried anyway. */
     fun plan(models: List<Pair<String, Int>>, now: Double): List<Pair<String, Int>> =
         models.filter { !isCooling(it.first, now) }.ifEmpty { models.take(1) }
 
@@ -246,14 +214,6 @@ class ModelCooldown(private val seconds: Double = 120.0) {
     }
 }
 
-/**
- * Runs the planned requests so the first good answer wins as soon as possible:
- * - a request that fails (busy, bad answer) is followed by the next one after [retryPauseMs];
- * - when a request has not answered after [hedgeMs], the next one starts alongside it
- *   (at most [maxParallel] at once), and whichever answers first is used;
- * - after [totalMs] it gives up with [AIShotError.Timeout].
- * Errors that another request cannot fix (no key, refused key) stop at once.
- */
 object ModelRace {
     private val pool = Executors.newCachedThreadPool { r -> Thread(r, "ai-shot").apply { isDaemon = true } }
 
@@ -308,10 +268,8 @@ object ModelRace {
     }
 }
 
-/** Calls Gemini directly with the key built into this APK. */
 class AIShotService(private val config: AIShotConfig) {
 
-    /** Blocking network call; run it on a background dispatcher. */
     fun suggest(request: AIShotRequest): AIShotSuggestion {
         config.geminiKey()?.let { return viaGemini(it, config.groqKey(), request) }
         throw AIShotError.NotConfigured
@@ -331,8 +289,6 @@ class AIShotService(private val config: AIShotConfig) {
             .put("contents", JSONArray().put(JSONObject().put("role", "user").put("parts", parts)))
             .put(
                 "generationConfig",
-                // No thinkingConfig: current models reject thinkingBudget = 0 with HTTP 400. The answer is
-                // about 80 tokens, so a small limit also cuts off a model that starts rambling.
                 JSONObject().put("temperature", 0.3).put("maxOutputTokens", 512)
                     .put("responseMimeType", "application/json"),
             )
@@ -352,7 +308,6 @@ class AIShotService(private val config: AIShotConfig) {
         }
     }
 
-    /** One Groq request (OpenAI-style API). Its errors never stop Gemini: a refused key or the limit skips Groq for a while. */
     private fun viaGroq(key: String, r: AIShotRequest, timeout: Int, cooldown: ModelCooldown): AIShotSuggestion {
         val image = AIShotLogic.dataUrl(base64(smaller(r.jpeg, 512)))
         val body = JSONObject()
@@ -381,7 +336,6 @@ class AIShotService(private val config: AIShotConfig) {
         }
     }
 
-    /** Re-encodes the frame at most [longSide] px for providers that need fewer pixels. */
     private fun smaller(jpeg: ByteArray, longSide: Int): ByteArray {
         val bitmap = android.graphics.BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size) ?: return jpeg
         val scale = longSide.toFloat() / max(bitmap.width, bitmap.height)
@@ -395,7 +349,7 @@ class AIShotService(private val config: AIShotConfig) {
 
     private fun post(url: String, json: String, headers: Map<String, String>, readTimeoutMs: Int = 25_000): String {
         val connection = try {
-            URL(url).openConnection() as HttpURLConnection
+            app.lumiq.net.InternetRoute.open(URL(url))
         } catch (_: Exception) {
             throw AIShotError.NotConfigured
         }
@@ -416,7 +370,7 @@ class AIShotService(private val config: AIShotConfig) {
         } catch (_: SocketTimeoutException) {
             throw AIShotError.Timeout
         } catch (_: IOException) {
-            throw AIShotError.Offline
+            throw if (app.lumiq.net.InternetRoute.hasInternet()) AIShotError.Offline else AIShotError.CameraWifiOnly
         } finally {
             connection.disconnect()
         }

@@ -30,11 +30,6 @@ import java.net.URL
 import kotlin.math.max
 import kotlin.math.roundToInt
 
-/**
- * Sony camera over its DIRECT Wi-Fi (Camera Remote API), the Android counterpart of Focal/Sony/SonyRemoteCamera.
- * Connected means the camera answered with its advertised controls; streaming means real live-view frames
- * were decoded. Nothing is faked: controls appear only when the camera advertises them.
- */
 class SonyRemoteCamera(context: Context) {
     enum class State { Disconnected, Connecting, Reconnecting, Connected, Streaming, Failed }
 
@@ -93,8 +88,6 @@ class SonyRemoteCamera(context: Context) {
     private var pollRevision = 0
     var discoveredDescriptorUrl: String? = null
 
-    // region Discovery
-
     fun search() {
         discoveryJob?.cancel()
         val found = SonyWifiLink.find(appContext)
@@ -116,10 +109,6 @@ class SonyRemoteCamera(context: Context) {
 
     fun choose(camera: SonyDiscoveredCamera) { host = camera.host; discoveredDescriptorUrl = camera.descriptorUrl }
 
-    // endregion
-
-    // region Connection
-
     fun connect(automatic: Boolean = false) {
         val selected = host.trim()
         if (!SonyEndpoint.validHost(selected)) {
@@ -132,6 +121,7 @@ class SonyRemoteCamera(context: Context) {
         if (!automatic) recovery.reset()
         close(preserveRequest = false)
         wantsConnection = true; host = selected; link = wifi
+        app.lumiq.net.InternetRoute.holdMobileData(true)
         state = if (automatic) State.Reconnecting else State.Connecting
         message = if (automatic) "Restoring Sony live view…" else null
         val current = generation
@@ -207,11 +197,10 @@ class SonyRemoteCamera(context: Context) {
         if ("getMethodTypes" in methods) {
             runCatching { supported = SonyMethodCapabilities.names(sonyResult(api.call("getMethodTypes", listOf(""), 2_000))) }
         }
-        // Ask only for a live-view size the camera advertises; older firmware keeps its default.
         if ("setLiveviewSize" in methods) {
             val query = if ("getAvailableLiveviewSize" in methods) "getAvailableLiveviewSize" else "getSupportedLiveviewSize"
             if (query in methods) runCatching {
-                SonyLiveViewSize.largest(sonyResult(api.call(query)))?.let { api.call("setLiveviewSize", listOf(it)) }
+                SonyLiveViewSize.preferred(sonyResult(api.call(query)))?.let { api.call("setLiveviewSize", listOf(it)) }
             }
         }
         return Setup(methods, supported)
@@ -263,15 +252,11 @@ class SonyRemoteCamera(context: Context) {
         model = "Sony camera"; resolution = "—"; fps = null; imageAspect = 3.0 / 2
         isCapturing = false; isFocusing = false; controlFeedback = null
         frame = null; latestJpeg = null
-        if (!preserveRequest) wantsConnection = false
+        if (!preserveRequest) { wantsConnection = false; app.lumiq.net.InternetRoute.holdMobileData(false) }
         state = State.Disconnected
     }
 
     fun dispose() { close(preserveRequest = false); scope.coroutineContext[Job]?.cancel() }
-
-    // endregion
-
-    // region Live view
 
     private fun openStream(url: String, wifi: SonyWifiLink, current: Int) {
         lastFrameAt = SystemClock.uptimeMillis()
@@ -291,10 +276,10 @@ class SonyRemoteCamera(context: Context) {
                     val n = input.read(chunk)
                     if (n < 0) break
                     val jpegs = parser.append(chunk, n)
-                    val jpeg = jpegs.lastOrNull() ?: continue // Only the newest frame matters.
+                    val jpeg = jpegs.lastOrNull() ?: continue
                     val now = SystemClock.uptimeMillis()
                     lastFrameAt = now
-                    if (now - lastPublished < 66) continue // About 15 frames a second on screen.
+                    if (now - lastPublished < 66) continue
                     lastPublished = now
                     val bitmap = BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size) ?: continue
                     latestJpeg = jpeg
@@ -328,16 +313,11 @@ class SonyRemoteCamera(context: Context) {
     private fun streamEnded(detail: String, current: Int) {
         if (current != generation) return
         if (isCapturing) {
-            // Some cameras stop live view during a still capture; the capture continues and live view returns after.
             stopStream(); frame = null; state = State.Reconnecting; message = "Live view paused while the Sony takes the photo"
         } else {
             fail(detail, current, recoverable = true)
         }
     }
-
-    // endregion
-
-    // region Monitor (one background reader for events and settings)
 
     private fun startMonitor(api: SonyApiClient, current: Int) {
         if (monitorJob != null) return
@@ -401,16 +381,11 @@ class SonyRemoteCamera(context: Context) {
 
     private fun interruptBackgroundRead() { pollRevision++; refreshRequested = true }
 
-    // endregion
-
-    // region Commands
-
     fun change(setting: SonyRemoteSetting, value: SonySettingValue) {
         if (settingDisabledReason(setting) != null || client == null) return
         scope.launch { write(setting, value) }
     }
 
-    /** Sets one value and waits for the camera to confirm it; false when it was not set. */
     private suspend fun write(setting: SonyRemoteSetting, value: SonySettingValue): Boolean {
         if (settingDisabledReason(setting) != null) return false
         val api = client ?: return false
@@ -436,12 +411,9 @@ class SonyRemoteCamera(context: Context) {
         }
     }
 
-    /** True while AI Shot's recommended settings are being set. */
     var applyingAdvice by mutableStateOf(false); private set
-    /** The result of the last [applyAdvice], for the advice card. */
     var adviceResult by mutableStateOf<String?>(null); private set
 
-    /** Sets AI Shot's recommended settings one after another (each confirmed by the camera before the next). */
     fun applyAdvice(advice: SettingsAdvice) {
         if (applyingAdvice || advice.changes.isEmpty()) return
         applyingAdvice = true; adviceResult = null
@@ -485,7 +457,6 @@ class SonyRemoteCamera(context: Context) {
         }
     }
 
-    /** Touch focus at a point of the live view (0–1 each way), when the camera advertises it. */
     fun focus(x: Float, y: Float) {
         if (!supportsTouchFocus || controlsBusy) return
         val api = client ?: return
@@ -503,7 +474,6 @@ class SonyRemoteCamera(context: Context) {
         }
     }
 
-    /** Takes one photo on the Sony and transfers its JPEG. Throws with a plain explanation on failure. */
     suspend fun capture(): ByteArray {
         val api = client
         val wifi = link
@@ -547,9 +517,6 @@ class SonyRemoteCamera(context: Context) {
         }
     }
 
-    // endregion
-
-    /** AI Shot on the Sony picture: no remote zoom (zoom on the lens), frames and tracking from live view. */
     val aiShotCamera = object : AIShotCamera {
         override val zoom = 1.0
         override val minimumZoom = 1.0
@@ -569,7 +536,6 @@ class SonyRemoteCamera(context: Context) {
     }
 
     companion object {
-        /** Grayscale copy of a frame for the AI Shot tracker. */
         fun luma(bitmap: Bitmap, width: Int): LumaFrame {
             val height = max(1, (width * bitmap.height.toDouble() / bitmap.width).roundToInt())
             val small = Bitmap.createScaledBitmap(bitmap, width, height, true)

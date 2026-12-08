@@ -4,9 +4,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Locale
 
-// Port of SonyRemoteSettings.swift: Sony Camera Remote API v2.40, version-1.0 wire formats. Supported
-// ranges are never substituted for the values currently available for this lens and mode.
-
 enum class SonyRemoteSetting(val title: String, val suffix: String) {
     Iso("ISO", "IsoSpeedRate"),
     Aperture("Aperture", "FNumber"),
@@ -103,7 +100,6 @@ data class SonyRemoteSettingState(
         }
         if (update.choicesReported) next = next.copy(choices = update.choices, choicesReported = true)
         update.sourceMethod?.let { next = next.copy(sourceMethod = it) }
-        // Missing event fields are not explicit read failures.
         if (update.readStatus != SonySettingReadStatus.Unknown) next = next.copy(readStatus = update.readStatus, issue = update.issue)
         return next
     }
@@ -213,7 +209,6 @@ object SonySettingParser {
     }
 }
 
-/** Blocking settings read/write with camera confirmation. [active] stops stale work after a reconnect. */
 object SonySettingWorkflow {
     fun methods(call: SonyCall): Set<String> {
         val list = sonyResult(call("getAvailableApiList", emptyList(), 2_000)).opt(0) as? JSONArray
@@ -226,7 +221,6 @@ object SonySettingWorkflow {
     ): SonyRemoteSettingState {
         var failure: Throwable? = null
         var partial = SonyRemoteSettingState()
-        // A refused availability getter must not hide a working current-value getter.
         for (method in listOf(setting.available, setting.getter)) {
             if (method !in methods) continue
             try {
@@ -263,7 +257,6 @@ object SonySettingWorkflow {
         val before = read(setting, available, call = call); check()
         if (before.current == null || value !in before.choices) throw SonyRemoteError("That value is not currently available from this camera and lens. Refresh the controls.")
         if (before.current == value) return before
-        // Sent once: a network timeout is ambiguous, so a write is never replayed.
         val ack = sonyResult(call(setting.setter, value.parameters, 3_000)); check()
         if (SonySettingParser.integer(ack.opt(0)) != 0) throw SonyRemoteError("Sony did not acknowledge the change. Refresh to read the actual setting.")
         repeat(5) { i ->

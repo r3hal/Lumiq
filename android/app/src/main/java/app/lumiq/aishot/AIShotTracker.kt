@@ -7,7 +7,6 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
-/** Grayscale camera frame, already cropped to the visible viewfinder and upright. */
 class LumaFrame(val width: Int, val height: Int, val data: ByteArray) {
     fun at(x: Int, y: Int): Int {
         val cx = if (x < 0) 0 else if (x >= width) width - 1 else x
@@ -16,11 +15,6 @@ class LumaFrame(val width: Int, val height: Int, val data: ByteArray) {
     }
 }
 
-/**
- * Normalized cross-correlation template tracker on a small luma image.
- * Plays the role of Vision's VNTrackObjectRequest on iPhone: it follows the
- * marked part of the scene while the user pans the phone.
- */
 class TemplateTracker {
     data class Observation(val rect: NRect, val confidence: Double)
 
@@ -32,11 +26,9 @@ class TemplateTracker {
     private var w = 0.0
     private var h = 0.0
 
-    /** Returns false when the frame is unusable. */
     fun seed(frame: LumaFrame, rect: NRect): Boolean {
         if (frame.width < 8 || frame.height < 8) return false
         var r = rect
-        // Flat areas (a white wall) cannot be followed; grow the patch until it has texture.
         for (attempt in 0 until 4) {
             place(frame, r)
             val sample = sample(frame, x, y)
@@ -82,7 +74,6 @@ class TemplateTracker {
         return sqrt(variance / a.size)
     }
 
-    /** Zero-mean normalized cross correlation between the template and a patch at (ox, oy). */
     private fun ncc(frame: LumaFrame, ox: Double, oy: Double, t: FloatArray, tMean: Float, tStd: Float): Float {
         val sx = w / gridW
         val sy = h / gridH
@@ -107,10 +98,9 @@ class TemplateTracker {
         return cross / (n * std * tStd)
     }
 
-    /** Vertex of the parabola through (-1, left), (0, center), (1, right), limited to ±0.5 px. */
     private fun parabolicOffset(left: Float, center: Float, right: Float): Double {
         val curvature = left - 2 * center + right
-        if (curvature >= -1e-6f) return 0.0 // Not a peak (flat or a valley): keep the whole-pixel position.
+        if (curvature >= -1e-6f) return 0.0
         return (0.5 * (left - right) / curvature).coerceIn(-0.5, 0.5)
     }
 
@@ -142,19 +132,14 @@ class TemplateTracker {
             val score = ncc(frame, coarseX + fx, coarseY + fy, template, tMean, tStd)
             if (score > bestScore) { bestScore = score; bestX = coarseX + fx; bestY = coarseY + fy }
         }
-        // Sub-pixel refinement: fit a parabola through the scores one pixel either side of the peak.
-        // Without it the position jumps in whole pixels of the 200 px tracking image (about 0.5 % of the
-        // view each), which made the target + shake even when the phone was held still.
         val peakX = bestX
         val peakY = bestY
         bestX = peakX + parabolicOffset(ncc(frame, peakX - 1, peakY, template, tMean, tStd), bestScore, ncc(frame, peakX + 1, peakY, template, tMean, tStd))
         bestY = peakY + parabolicOffset(ncc(frame, peakX, peakY - 1, template, tMean, tStd), bestScore, ncc(frame, peakX, peakY + 1, template, tMean, tStd))
-        // Keep the box reachable: allow it to leave the view by at most half its size.
         x = min(frame.width - w / 2, max(-w / 2, bestX))
         y = min(frame.height - h / 2, max(-h / 2, bestY))
 
         if (bestScore > 0.85f) {
-            // Follow slow changes in light and perspective.
             val fresh = sample(frame, x, y)
             for (k in template.indices) template[k] = template[k] * 0.9f + fresh[k] * 0.1f
         }
@@ -163,10 +148,6 @@ class TemplateTracker {
     }
 }
 
-/**
- * Thread bridge between the camera analysis thread and the main thread:
- * `ingest` is called for every analysis frame, observations arrive on main.
- */
 class AIShotTracker {
     var onObservation: ((TemplateTracker.Observation?, Int) -> Unit)? = null
 
@@ -178,7 +159,6 @@ class AIShotTracker {
     private var tracker: TemplateTracker? = null
     private var activeGeneration = -1
 
-    /** Starts tracking `rect`; seeds on `reference` (the frame the AI saw) when given. */
     fun track(rect: NRect, reference: LumaFrame? = null): Int = synchronized(lock) {
         generation += 1
         pendingRect = rect
@@ -194,7 +174,6 @@ class AIShotTracker {
         activeGeneration = -1
     }
 
-    /** Analysis thread. */
     fun ingest(frame: LumaFrame) {
         val seed: Pair<NRect, LumaFrame?>?
         val current: Int

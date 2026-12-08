@@ -374,28 +374,28 @@ class PersonalCloudBuildTests(unittest.TestCase):
     def test_release_or_missing_debug_condition_is_rejected(self):
         valid = {"CONFIGURATION": "Debug", "SWIFT_ACTIVE_COMPILATION_CONDITIONS": "DEBUG",
                  "ENABLE_DEBUG_DYLIB": "NO"}
-        build.check_debug_settings(json.dumps([{"target": "Focal", "buildSettings": valid}]))
+        build.check_debug_settings(json.dumps([{"target": "Lumiq", "buildSettings": valid}]))
         for name, value in [("CONFIGURATION", "Release"),
-                            ("SWIFT_ACTIVE_COMPILATION_CONDITIONS", "FOCAL_EVALUATION"),
+                            ("SWIFT_ACTIVE_COMPILATION_CONDITIONS", "LUMIQ_EVALUATION"),
                             ("ENABLE_DEBUG_DYLIB", "YES")]:
             altered = dict(valid, **{name: value})
             self.failure("debug", build.check_debug_settings,
-                json.dumps([{"target": "Focal", "buildSettings": altered}]))
+                json.dumps([{"target": "Lumiq", "buildSettings": altered}]))
 
     def make_app(self, root):
-        app = root / "Focal.app"
+        app = root / "Lumiq.app"
         app.mkdir()
         (app / "Info.plist").write_bytes(plistlib.dumps({
-            "CFBundleExecutable": "Focal", "CFBundleSupportedPlatforms": ["iPhoneOS"]}))
-        (app / "Focal").write_bytes(b"fixture executable")
-        (app / "Focal").chmod(0o755)
+            "CFBundleExecutable": "Lumiq", "CFBundleSupportedPlatforms": ["iPhoneOS"]}))
+        (app / "Lumiq").write_bytes(b"fixture executable")
+        (app / "Lumiq").chmod(0o755)
         (app / "CloudComposition.local.json").write_text(json.dumps(FIXTURE.json()))
         return app
 
     def test_device_bundle_requires_matching_config_and_arm64(self):
         with tempfile.TemporaryDirectory() as folder:
             app = self.make_app(Path(folder))
-            self.assertEqual(build.verify_device_app(app, FIXTURE, "arm64"), "Focal")
+            self.assertEqual(build.verify_device_app(app, FIXTURE, "arm64"), "Lumiq")
             self.failure("bundle", build.verify_device_app, app, FIXTURE, "x86_64")
             self.failure("bundle", build.verify_device_app, app, FIXTURE, "arm64 x86_64")
             (app / "CloudComposition.local.json").write_text(json.dumps(
@@ -416,10 +416,10 @@ class PersonalCloudBuildTests(unittest.TestCase):
 
     def ipa(self, path, extra=None, executable=True, config=None):
         with zipfile.ZipFile(path, "w") as archive:
-            entry = zipfile.ZipInfo("Payload/Focal.app/Focal")
+            entry = zipfile.ZipInfo("Payload/Lumiq.app/Lumiq")
             entry.external_attr = (0o100755 if executable else 0o100644) << 16
             archive.writestr(entry, b"fixture executable")
-            archive.writestr("Payload/Focal.app/CloudComposition.local.json",
+            archive.writestr("Payload/Lumiq.app/CloudComposition.local.json",
                             json.dumps(FIXTURE.json() if config is None else config))
             if extra:
                 archive.writestr(extra, b"unexpected")
@@ -428,12 +428,12 @@ class PersonalCloudBuildTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "fixture.ipa"
             self.ipa(path)
-            build.verify_ipa(path, FIXTURE, "Focal")
+            build.verify_ipa(path, FIXTURE, "Lumiq")
             for extra in ["../escape", "LocalDeveloper/CloudComposition.local.json", "/absolute"]:
                 self.ipa(path, extra=extra)
-                self.failure("bundle", build.verify_ipa, path, FIXTURE, "Focal")
+                self.failure("bundle", build.verify_ipa, path, FIXTURE, "Lumiq")
             self.ipa(path, executable=False)
-            self.failure("bundle", build.verify_ipa, path, FIXTURE, "Focal")
+            self.failure("bundle", build.verify_ipa, path, FIXTURE, "Lumiq")
 
     def test_ipa_missing_or_different_credential_is_rejected_without_disclosure(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -441,7 +441,7 @@ class PersonalCloudBuildTests(unittest.TestCase):
             for config in [{}, {"apiKey": "different", "model": FIXTURE.model},
                            dict(FIXTURE.json(), extra=True)]:
                 self.ipa(path, config=config)
-                self.failure("bundle", build.verify_ipa, path, FIXTURE, "Focal")
+                self.failure("bundle", build.verify_ipa, path, FIXTURE, "Lumiq")
 
     def test_hash_acknowledgement_and_deadline(self):
         with tempfile.TemporaryDirectory() as folder:

@@ -7,12 +7,6 @@ import java.nio.ByteBuffer
 import kotlin.math.max
 import kotlin.math.roundToInt
 
-/**
- * Samples an RGBA_8888 analysis frame into the visible viewfinder: crop rect
- * (from the CameraX ViewPort), rotation to upright, and mirroring for the front
- * camera. Output coordinates therefore equal what the user sees on screen, so
- * no extra preview projection is needed (unlike iPhone's PreviewProjection).
- */
 class FrameSampler(
     private val buffer: ByteBuffer,
     private val rowStride: Int,
@@ -23,11 +17,9 @@ class FrameSampler(
 ) {
     private val limit = buffer.limit()
 
-    /** Upright width / height of the visible area. */
     val aspect: Double = if (rotation == 90 || rotation == 270) crop.height().toDouble() / max(1, crop.width())
     else crop.width().toDouble() / max(1, crop.height())
 
-    /** Byte offset of the source pixel for upright normalized (a, b). */
     private fun offset(aIn: Double, b: Double): Int {
         val a = if (mirrored) 1 - aIn else aIn
         val s: Double

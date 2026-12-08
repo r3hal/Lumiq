@@ -1,22 +1,3 @@
-// Lumiq AI Shot server — a free Cloudflare Worker.
-//
-// POST /v1/shot  { image: <base64 JPEG>, aspect: <width/height of viewfinder>,
-//                  zoom, minZoom, maxZoom, zoomsByHand?, camera? }
-// -> { subject, tip, technique, frame: {x,y,width,height}, zoom, provider,
-//      + scene, settings, mode, why when `camera` was sent (see advice.js) }
-//
-// Learning (optional, needs the D1 binding "DB"; see README):
-//   POST /v1/feedback  anonymous result of one AI Shot (no image)
-//   GET  /v1/guidance  short rules learned from everyone's results
-//
-// `frame` is the region of the CURRENT view that should become the final photo
-// (normalized, top-left origin). The app tracks it, guides the user to center
-// it, zooms so it fills the viewfinder and then shows "Ready".
-//
-// Providers are tried in order. All have free tiers:
-//   1. Google Gemini        (secret GEMINI_API_KEY)  best quality
-//   2. Groq                 (secret GROQ_API_KEY)    very fast
-//   3. Cloudflare Workers AI (no key, the [ai] binding) always-available fallback
 
 import { buildGuidance, validateFeedback } from "./learning.js";
 import { advicePrompt, normalizeAdvice, validateCamera } from "./advice.js";
@@ -72,8 +53,6 @@ export default {
   },
 };
 
-// ---------------------------------------------------------------- input / output
-
 export function validateInput(body) {
   if (!body || typeof body.image !== "string" || body.image.length < 100 || body.image.length > 560_000) return null;
   if (!/^[A-Za-z0-9+/=]+$/.test(body.image.slice(0, 64))) return null;
@@ -94,29 +73,23 @@ function cleanText(value, max, fallback) {
   return text.length > max ? text.slice(0, max - 1).trimEnd() + "…" : text;
 }
 
-/** Parses model output into a validated, achievable shot. */
 export function normalize(raw, input) {
   const data = typeof raw === "string" ? parseJSON(raw) : raw;
   if (!data || typeof data !== "object") return null;
   let box = data.box_2d || data.box || data.crop;
   if (!Array.isArray(box) || box.length !== 4 || !box.every(Number.isFinite)) return null;
-  // Accept 0-1 or 0-1000 coordinates.
   const scale = Math.max(...box) <= 1.0001 ? 1 : 1000;
   let [ymin, xmin, ymax, xmax] = box.map((v) => Math.min(1, Math.max(0, v / scale)));
   if (xmax < xmin) [xmin, xmax] = [xmax, xmin];
   if (ymax < ymin) [ymin, ymax] = [ymax, ymin];
   if (xmax - xmin < 0.02 || ymax - ymin < 0.02) return null;
 
-  // The view is normalized 0-1 on both axes but is `aspect` wide per 1 tall.
-  // Fit the crop to the viewfinder shape so it can fill the screen after zoom.
   const cx = (xmin + xmax) / 2, cy = (ymin + ymax) / 2;
-  let w = xmax - xmin, h = ymax - ymin; // normalized
-  // Same shape as the screen means w == h in normalized units. Cover the model box.
+  let w = xmax - xmin, h = ymax - ymin;
   let size = Math.max(w, h);
-  // Achievable zoom: size = currentZoom / targetZoom.
   const minSize = input.zoom / input.maxZoom;
   size = Math.min(1, Math.max(size, minSize, 0.12));
-  if (size > 0.9) size = 1; // Not worth a tiny zoom; keep the full view.
+  if (size > 0.9) size = 1;
   let x = Math.min(1 - size, Math.max(0, cx - size / 2));
   let y = Math.min(1 - size, Math.max(0, cy - size / 2));
   const zoom = round(Math.min(input.maxZoom, Math.max(input.zoom, input.zoom / size)), 2);
@@ -149,8 +122,6 @@ function promptFor(input) {
     (input.camera ? advicePrompt(input.camera) : "");
 }
 
-// ---------------------------------------------------------------- providers
-
 function providers(env) {
   const list = [];
   if (env.GEMINI_API_KEY) list.push({ name: "gemini", run: gemini });
@@ -170,7 +141,6 @@ async function gemini(input, env) {
       body: JSON.stringify({
         contents: [{ role: "user", parts: [{ text: promptFor(input) }, { inlineData: { mimeType: "image/jpeg", data: input.image } }] }],
         generationConfig: {
-          // No thinkingConfig: current models reject thinkingBudget = 0 with HTTP 400.
           temperature: 0.3, maxOutputTokens: 2048, responseMimeType: "application/json",
         },
       }),
@@ -215,8 +185,6 @@ async function workersAI(input, env) {
   return typeof result?.response === "string" ? result.response : result?.response ?? result;
 }
 
-// ---------------------------------------------------------------- helpers
-
 function round(v, digits) { const f = 10 ** digits; return Math.round(v * f) / f; }
 
 function withTimeout(promise, ms) {
@@ -229,8 +197,6 @@ function json(value, status = 200) {
     headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
   });
 }
-
-// ---------------------------------------------------------------- learning
 
 async function feedback(request, env) {
   if (!env.DB) return json({ error: "learning_disabled" }, 503);
@@ -247,7 +213,6 @@ async function feedback(request, env) {
 
 async function guidance(env) {
   if (!env.DB) return json({ samples: 0, guidance: [] });
-  // The newest 5000 results, so rules follow how people shoot now.
   const { results } = await env.DB.prepare(
     "SELECT technique, subject, outcome, ai_zoom, user_zoom FROM shots ORDER BY id DESC LIMIT 5000",
   ).all();

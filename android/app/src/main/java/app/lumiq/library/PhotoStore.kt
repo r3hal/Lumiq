@@ -17,11 +17,6 @@ import java.io.File
 import java.io.FileOutputStream
 import kotlin.math.max
 
-/**
- * The in-app photo library (like the iPhone PhotoLibrary): photos live in the
- * app's private storage; "Also save to Gallery" additionally copies each new
- * capture to Pictures/Lumiq.
- */
 class PhotoStore(private val context: Context) {
     private val directory = File(context.filesDir, "photos").apply { mkdirs() }
     val photos = mutableStateListOf<File>()
@@ -41,7 +36,6 @@ class PhotoStore(private val context: Context) {
 
     val storageBytes: Long get() = photos.sumOf { it.length() }
 
-    /** Moves a fresh capture into the library unchanged (full quality; EXIF orientation is honored when shown). */
     fun importCapture(source: File, alsoToGallery: Boolean): File? {
         val target = File(directory, "Lumiq-${System.currentTimeMillis()}.jpg")
         val ok = source.renameTo(target) || runCatching { source.copyTo(target, overwrite = true); true }.getOrDefault(false)
@@ -105,7 +99,6 @@ class PhotoStore(private val context: Context) {
     }
 
     companion object {
-        /** Decodes a JPEG, downsampled to roughly `maxPixels` on the long side, applying EXIF orientation. */
         fun decodeUpright(file: File, maxPixels: Int): Bitmap? {
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeFile(file.path, bounds)

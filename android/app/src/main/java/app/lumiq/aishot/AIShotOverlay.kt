@@ -46,14 +46,8 @@ import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.hypot
 
-/**
- * Viewfinder overlay for AI Shot, matching Framed: a viewfinder-shaped yellow box around the
- * AI's shot, a dashed line from the center, a level reticle (— + —) whose middle line follows
- * the phone's tilt and turns yellow when level/Ready, and the subject pill (+ "Ready").
- * `tilt` is how the phone is held and tilted (works upright and sideways).
- */
 @Composable
-fun AIShotOverlay(model: AIShotModel, tilt: DeviceTilt, modifier: Modifier = Modifier, topInset: Dp = 0.dp) {
+fun AIShotOverlay(model: AIShotModel, tilt: DeviceTilt, modifier: Modifier = Modifier, topInset: Dp = 0.dp, showHorizon: Boolean = true) {
     val phase = model.phase
     val pulse = rememberInfiniteTransition(label = "finding")
     val breathe by pulse.animateFloat(0.94f, 1.06f, infiniteRepeatable(tween(800), RepeatMode.Reverse), label = "breathe")
@@ -69,7 +63,6 @@ fun AIShotOverlay(model: AIShotModel, tilt: DeviceTilt, modifier: Modifier = Mod
             }
             val ready = phase == AIShotModel.Phase.Ready
             val f = model.frame
-            // Zoomed in and on target: the view is the shot, so the + rests in the middle of the reticle.
             val pinned = phase.isLocked && model.targetPinned
             if (phase.isLocked && f != null && !pinned) {
                 val left = (f.x * size.width).toFloat()
@@ -78,7 +71,6 @@ fun AIShotOverlay(model: AIShotModel, tilt: DeviceTilt, modifier: Modifier = Mod
                 val h = (f.height * size.height).toFloat()
                 val target = Offset(left + w / 2, top + h / 2)
                 if (f.width < 0.85 && !model.zoomedIn) {
-                    // Dim everything outside the shot so it stands out.
                     val dim = Color.Black.copy(alpha = 0.32f)
                     val l = left.coerceIn(0f, size.width); val r = (left + w).coerceIn(0f, size.width)
                     val t = top.coerceIn(0f, size.height); val b = (top + h).coerceIn(0f, size.height)
@@ -97,7 +89,7 @@ fun AIShotOverlay(model: AIShotModel, tilt: DeviceTilt, modifier: Modifier = Mod
                 }
                 drawPlus(target, 8.dp.toPx(), Palette.yellow, 2.dp.toPx())
             }
-            if (phase.isActive) drawLevelReticle(center, tilt, ready, if (pinned) Palette.mint else Color.White)
+            if (phase.isActive) drawLevelReticle(center, tilt, ready, if (pinned) Palette.mint else Color.White, showHorizon)
         }
         if (phase.isLocked) {
             Box(Modifier.align(Alignment.TopCenter).padding(top = topInset + 12.dp)) { ShotPill(model) }
@@ -105,19 +97,17 @@ fun AIShotOverlay(model: AIShotModel, tilt: DeviceTilt, modifier: Modifier = Mod
     }
 }
 
-/** Framed-style reticle: fixed side ticks, a horizon line that follows the tilt. */
-private fun DrawScope.drawLevelReticle(center: Offset, tilt: DeviceTilt, ready: Boolean, plusColor: Color) {
+private fun DrawScope.drawLevelReticle(center: Offset, tilt: DeviceTilt, ready: Boolean, plusColor: Color, showHorizon: Boolean = true) {
     val level = tilt.isLevel
     val tick = Color.White.copy(alpha = 0.75f)
     val gap = 56.dp.toPx()
     val arm = 20.dp.toPx()
     val w = 1.dp.toPx()
-    // The whole reticle turns with the way the phone is held (upright or sideways); the line shows the tilt.
     rotate(tilt.base, center) {
         drawLine(tick, Offset(center.x - gap - arm, center.y), Offset(center.x - gap, center.y), w)
         drawLine(tick, Offset(center.x + gap, center.y), Offset(center.x + gap + arm, center.y), w)
         val color = if (ready || level) Palette.yellow else Color.White.copy(alpha = 0.9f)
-        rotate(if (level) 0f else tilt.tilt.coerceIn(-45f, 45f), center) {
+        if (showHorizon || ready) rotate(if (level) 0f else tilt.tilt.coerceIn(-45f, 45f), center) {
             val half = (if (ready) gap + arm else gap - 8.dp.toPx())
             drawLine(color, Offset(center.x - half, center.y), Offset(center.x + half, center.y), 1.2.dp.toPx(), StrokeCap.Round)
         }
@@ -139,10 +129,6 @@ private fun ShotPill(model: AIShotModel) {
     }
 }
 
-/**
- * The guidance line under the viewfinder: "Finding your shot…", then the AI's tip (with an
- * arrow while aiming), a check at Ready, or the error.
- */
 @Composable
 fun AIShotInstruction(model: AIShotModel) {
     val phase = model.phase
@@ -176,7 +162,6 @@ fun DrawScope.drawPlus(c: Offset, half: Float, color: Color, width: Float) {
     drawLine(color, Offset(c.x - half, c.y), Offset(c.x + half, c.y), width, StrokeCap.Round)
 }
 
-/** Four soft corner brackets. */
 fun DrawScope.drawBrackets(topLeft: Offset, size: Size, color: Color, width: Float = 2.5f * density) {
     val arm = minOf(size.width, size.height) * 0.22f
     val corners = listOf(

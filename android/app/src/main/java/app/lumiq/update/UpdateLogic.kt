@@ -5,32 +5,22 @@ import org.json.JSONObject
 import java.security.MessageDigest
 import java.util.Locale
 
-/** One downloadable file attached to a GitHub release. */
 data class ReleaseAsset(
     val name: String,
     val size: Long,
     val downloadUrl: String,
-    /** GitHub's own "sha256:…" digest of the uploaded file, when GitHub provides it. */
     val digest: String?,
 )
 
-/** A newer Android build published on GitHub Releases. */
 data class AvailableUpdate(
     val versionCode: Int,
     val versionName: String,
     val tag: String,
     val notes: String,
     val apk: ReleaseAsset,
-    /** Lumiq-android.apk.sha256, written by the release workflow. */
     val checksum: ReleaseAsset?,
 )
 
-/**
- * Pure parsing and comparison for the GitHub Releases update check, shared with unit tests.
- *
- * The release workflow (.github/workflows/android-release.yml) tags each build `android-b<versionCode>`,
- * names it `Lumiq <versionName> (build <versionCode>)`, and attaches the APK plus its SHA-256.
- */
 object UpdateLogic {
     const val APK_NAME = "Lumiq-android.apk"
     const val CHECKSUM_NAME = "$APK_NAME.sha256"
@@ -41,13 +31,6 @@ object UpdateLogic {
 
     fun versionCodeFromTag(tag: String): Int? = tagPattern.matchEntire(tag.trim())?.groupValues?.get(1)?.toIntOrNull()
 
-    /**
-     * The newest published Android release whose versionCode is greater than [currentVersionCode],
-     * or null when this build is already the newest. Drafts, prereleases, releases without the
-     * APK and tags that are not Android build tags (for example future iPhone releases) are ignored.
-     *
-     * @throws org.json.JSONException when [json] is not a GitHub releases array.
-     */
     fun newestUpdate(json: String, currentVersionCode: Int): AvailableUpdate? {
         val releases = JSONArray(json)
         var best: AvailableUpdate? = null
@@ -86,14 +69,12 @@ object UpdateLogic {
         }
     }
 
-    /** Lowercase hex from GitHub's asset digest ("sha256:<hex>"), or null when absent or not SHA-256. */
     fun sha256FromDigest(digest: String?): String? {
         val value = digest?.trim() ?: return null
         if (!value.startsWith("sha256:", ignoreCase = true)) return null
         return value.substring(7).lowercase(Locale.US).takeIf { sha256Pattern.matches(it) }
     }
 
-    /** Parses `sha256sum` output ("<hex>  Lumiq-android.apk") or a bare hex digest. */
     fun sha256FromChecksumFile(text: String): String? {
         val first = text.trim().lineSequence().firstOrNull()?.trim() ?: return null
         val hex = first.split(Regex("\\s+")).first().lowercase(Locale.US)

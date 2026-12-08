@@ -49,7 +49,6 @@ import app.lumiq.update.AppUpdater
 import app.lumiq.update.UpdateDialog
 import java.io.File
 
-/** App-wide objects (the iPhone app passes these as environment objects). */
 class AppState(context: Context) {
     val settings = AppSettings(context)
     val store = PhotoStore(context)
@@ -60,7 +59,6 @@ class AppState(context: Context) {
     val aiShot = AIShotModel(aiConfig, haptics, learning)
     val updater = AppUpdater(context)
     val sony = SonyRemoteCamera(context)
-    /** Phone camera or a Sony connected over Wi-Fi (not remembered between launches). */
     var cameraSource by mutableStateOf(CameraSource.Phone)
 
     fun release() {
@@ -91,9 +89,9 @@ class MainActivity : ComponentActivity() {
             statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
         )
+        app.lumiq.net.InternetRoute.init(applicationContext)
         val app = AppState(applicationContext)
         state = app
-        // Optional update check on a fresh start (not when Android recreates the activity).
         if (savedInstanceState == null) app.updater.checkAutomatically()
         setContent { LumiqTheme { LumiqApp(app) } }
     }
@@ -117,7 +115,6 @@ private fun LumiqApp(app: AppState) {
     BackHandler(enabled = stack.size > 1) { pop() }
 
     Box(Modifier.fillMaxSize().background(Palette.ink)) {
-        // Pages slide in from the right when opened and back out when closed.
         AnimatedContent(
             targetState = top to stack.size,
             contentKey = { it.first },

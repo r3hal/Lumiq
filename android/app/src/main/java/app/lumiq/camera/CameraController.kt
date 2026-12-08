@@ -48,11 +48,6 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-/**
- * CameraX counterpart of the iPhone CameraController: live preview, photo
- * capture cropped to the viewfinder, lenses/zoom, focus, exposure, and an
- * analysis stream for AI Shot tracking and the classic live guide.
- */
 class CameraController(private val context: Context) : AIShotCamera {
     enum class Access { Checking, Available, Denied, Unavailable }
 
@@ -72,10 +67,8 @@ class CameraController(private val context: Context) : AIShotCamera {
     var errorMessage by mutableStateOf<String?>(null)
 
     val previewView: PreviewView = PreviewView(context).apply {
-        // TextureView keeps rounded clipping and overlays exact inside Compose.
         implementationMode = PreviewView.ImplementationMode.COMPATIBLE
         scaleType = PreviewView.ScaleType.FILL_CENTER
-        // Never draw the scaled preview outside the viewfinder box.
         outlineProvider = android.view.ViewOutlineProvider.BOUNDS
         clipToOutline = true
         clipChildren = true
@@ -102,7 +95,6 @@ class CameraController(private val context: Context) : AIShotCamera {
     override val minimumZoom: Double get() = minZoom
     override val maximumZoom: Double get() = maxZoom
 
-    /** Lens buttons: 0.5× when an ultra-wide exists, 1×, 2×, and 3×/5× when available. */
     val zoomStops: List<Double>
         get() {
             val stops = ArrayList<Double>()
@@ -175,7 +167,6 @@ class CameraController(private val context: Context) : AIShotCamera {
             .build()
         analysis.setAnalyzer(analysisExecutor) { analyze(it) }
 
-        // The viewport crops capture and analysis to exactly what the viewfinder shows.
         val viewPort = ViewPort.Builder(rational(boundAspect), Surface.ROTATION_0)
             .setScaleType(ViewPort.FILL_CENTER).build()
         val group = UseCaseGroup.Builder().setViewPort(viewPort)
@@ -233,8 +224,6 @@ class CameraController(private val context: Context) : AIShotCamera {
         return if (match != null) Rational(match.first, match.second) else Rational((aspect * 1000).roundToInt(), 1000)
     }
 
-    // MARK: Controls
-
     override fun setZoom(value: Double, animated: Boolean) {
         val control = camera?.cameraControl ?: return
         val target = min(maxZoom, max(minZoom, value)).toFloat()
@@ -258,7 +247,6 @@ class CameraController(private val context: Context) : AIShotCamera {
         control.setZoomRatio(min(maxZoom, max(minZoom, zoomRatio * scale)).toFloat())
     }
 
-    /** Tap to focus and meter at a point in the viewfinder (normalized). */
     fun focus(x: Float, y: Float) {
         val c = camera ?: return
         val point = previewView.meteringPointFactory.createPoint(x * previewView.width, y * previewView.height)
@@ -295,7 +283,6 @@ class CameraController(private val context: Context) : AIShotCamera {
         return result
     }
 
-    /** Takes a full-quality photo cropped to the viewfinder; the file has EXIF orientation. */
     fun takePhoto(flash: FlashMode, shutterSound: Boolean, done: (File?) -> Unit) {
         val capture = imageCapture ?: return done(null)
         if (isCapturing) return
@@ -322,8 +309,6 @@ class CameraController(private val context: Context) : AIShotCamera {
             }
         })
     }
-
-    // MARK: Analysis (camera thread)
 
     private fun analyze(image: ImageProxy) {
         try {
@@ -358,7 +343,6 @@ class CameraController(private val context: Context) : AIShotCamera {
                 liveGuide?.reset()
             }
         } catch (_: Exception) {
-            // A single bad frame must never stop the stream.
         } finally {
             image.close()
         }

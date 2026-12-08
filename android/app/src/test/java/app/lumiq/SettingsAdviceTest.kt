@@ -42,7 +42,6 @@ class SettingsAdviceTest {
         assertEquals("800", changes[AdviceSetting.Iso])
         assertEquals("1/1000", changes[AdviceSetting.Shutter])
         assertEquals("+0.3", changes[AdviceSetting.Compensation])
-        // f/4 is already set; "Tungsten" is not offered by this camera.
         assertNull(changes[AdviceSetting.Aperture])
         assertNull(changes[AdviceSetting.WhiteBalance])
         assertEquals("motion", advice.scene)
@@ -75,7 +74,7 @@ class SettingsAdviceTest {
         val prompt = SettingsAdviceLogic.prompt(context.copy(locked = setOf(AdviceSetting.Aperture)))
         assertTrue(prompt.contains("\"1/1000\""))
         assertTrue(prompt.contains("shooting: ${ShotIntent.Motion.brief}"))
-        assertTrue(!prompt.contains("cannot be changed")) // aperture is writable here, so not reported as locked
+        assertTrue(!prompt.contains("cannot be changed"))
     }
 
     @Test fun modelAnswerCarriesAdvice() {
@@ -107,13 +106,11 @@ class SettingsAdviceTest {
         assertEquals(listOf("100", "800"), c.options[AdviceSetting.Iso])
         assertEquals(listOf("Auto WB", "Shade"), c.options[AdviceSetting.WhiteBalance])
         assertEquals("+0.7", c.options.getValue(AdviceSetting.Compensation)[5])
-        // The camera has no aperture or shutter setter in Program Auto: locked, so the AI can suggest the dial.
         assertTrue(AdviceSetting.Aperture in c.locked && AdviceSetting.Shutter in c.locked)
         assertEquals("Program Auto", c.mode)
         val change = SettingsAdviceLogic.parse(JSONObject("""{"settings":{"iso":"800","compensation":"+0.7"}}"""), c)!!.changes
         assertEquals(SonySettingValue.Text("800"), SonyAdvice.value(remote, change[0]))
         assertEquals(SonySettingValue.Compensation(2, 1), SonyAdvice.value(remote, change[1]))
-        // A setting being written is not offered.
         assertNull(SonyAdvice.context(remote, setOf(SonyRemoteSetting.Iso), ShotIntent.Auto)!!.options[AdviceSetting.Iso])
     }
 

@@ -12,10 +12,9 @@ from urllib.parse import parse_qs, urlparse
 from cryptography.fernet import Fernet
 import httpx
 
-from focal_backup.app import create_app
-from focal_backup.store import Settings, Store, Problem, TARGET_FOLDER_ID
-from focal_backup.google_drive import OwnerGoogleAuthorization, GoogleDrive, GoogleFailure, GoogleHTTP, worker_once, DRIVE_SCOPE
-
+from lumiq_backup.app import create_app
+from lumiq_backup.store import Settings, Store, Problem, TARGET_FOLDER_ID
+from lumiq_backup.google_drive import OwnerGoogleAuthorization, GoogleDrive, GoogleFailure, GoogleHTTP, worker_once, DRIVE_SCOPE
 
 class ScriptHTTP:
     def __init__(self, responses=()):
@@ -30,7 +29,6 @@ class ScriptHTTP:
         if isinstance(result, Exception):
             raise result
         return result
-
 
 class Base(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
@@ -80,7 +78,6 @@ class Base(unittest.IsolatedAsyncioTestCase):
         self.store.set("google_status", "active")
         self.store.set("folder_status", "verified")
         return auth
-
 
 class DeviceTests(Base):
     async def test_enrollment_needs_only_invitation_and_returns_no_google_secret(self):
@@ -216,7 +213,6 @@ class DeviceTests(Base):
         headers = dict(self.headers, **{"Content-Range": "bytes 0-5000000/6000000"})
         self.assertEqual((await self.client.put("/v1/resources/fixture-photo/data", headers=headers, content=b"fixture")).status_code, 400)
 
-
 class OAuthTests(Base):
     async def test_pkce_state_is_one_use_and_encrypted(self):
         auth = OwnerGoogleAuthorization(self.store, ScriptHTTP())
@@ -294,7 +290,6 @@ class OAuthTests(Base):
         for url in ["http://www.googleapis.com/drive/v3/files", "https://attacker.example/upload/drive/v3/files", "https://user:secret@www.googleapis.com/drive/v3/files"]:
             with self.assertRaises(GoogleFailure):
                 await GoogleHTTP().send("PUT", url)
-
 
 class DriveTests(Base):
     async def test_pending_resource_completes_only_after_verified_adapter(self):
@@ -400,7 +395,6 @@ class DriveTests(Base):
             with self.assertRaises(GoogleFailure): GoogleDrive.offset(value, 100)
         self.assertEqual(GoogleDrive.offset("bytes=0-9", 100), 10)
         self.assertEqual(GoogleDrive.offset(None, 100), 0)
-
 
 if __name__ == "__main__":
     unittest.main()

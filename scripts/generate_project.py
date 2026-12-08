@@ -25,32 +25,32 @@ def serialize(value, level=0):
     return json.dumps(str(value))
 
 app_sources, test_sources, source_refs, test_refs, resource_refs, resources = [], [], [], [], [], []
-for path in sorted(ROOT.glob("Focal/**/*.swift")) + sorted(ROOT.glob("FocalTests/*.swift")):
+for path in sorted(ROOT.glob("Lumiq/**/*.swift")) + sorted(ROOT.glob("LumiqTests/*.swift")):
     relative = str(path.relative_to(ROOT))
     reference = add(relative, "PBXFileReference", lastKnownFileType="sourcecode.swift", path=relative, sourceTree="SOURCE_ROOT")
     build = add("build:" + relative, "PBXBuildFile", fileRef=reference)
-    (test_sources if "FocalTests/" in relative else app_sources).append(build)
-    (test_refs if "FocalTests/" in relative else source_refs).append(reference)
+    (test_sources if "LumiqTests/" in relative else app_sources).append(build)
+    (test_refs if "LumiqTests/" in relative else source_refs).append(reference)
 
-for path, kind in [("Focal/Resources/Assets.xcassets", "folder.assetcatalog"), ("Focal/Resources/Fonts", "folder"), ("Focal/Resources/PrivacyInfo.xcprivacy", "text.xml"), ("Focal/Resources/IntelligenceSeed.json", "text.json")]:
+for path, kind in [("Lumiq/Resources/Assets.xcassets", "folder.assetcatalog"), ("Lumiq/Resources/Fonts", "folder"), ("Lumiq/Resources/PrivacyInfo.xcprivacy", "text.xml"), ("Lumiq/Resources/IntelligenceSeed.json", "text.json")]:
     reference = add(path, "PBXFileReference", lastKnownFileType=kind, path=path, sourceTree="SOURCE_ROOT")
     resource_refs.append(reference)
     resources.append(add("build:" + path, "PBXBuildFile", fileRef=reference))
-resource_refs.append(add("info", "PBXFileReference", lastKnownFileType="text.plist.xml", path="Focal/Resources/Info.plist", sourceTree="SOURCE_ROOT"))
-app_product = add("app-product", "PBXFileReference", explicitFileType="wrapper.application", includeInIndex="0", path="Focal.app", sourceTree="BUILT_PRODUCTS_DIR")
-test_product = add("test-product", "PBXFileReference", explicitFileType="wrapper.cfbundle", includeInIndex="0", path="FocalTests.xctest", sourceTree="BUILT_PRODUCTS_DIR")
+resource_refs.append(add("info", "PBXFileReference", lastKnownFileType="text.plist.xml", path="Lumiq/Resources/Info.plist", sourceTree="SOURCE_ROOT"))
+app_product = add("app-product", "PBXFileReference", explicitFileType="wrapper.application", includeInIndex="0", path="Lumiq.app", sourceTree="BUILT_PRODUCTS_DIR")
+test_product = add("test-product", "PBXFileReference", explicitFileType="wrapper.cfbundle", includeInIndex="0", path="LumiqTests.xctest", sourceTree="BUILT_PRODUCTS_DIR")
 products = add("products", "PBXGroup", children=[app_product, test_product], name="Products", sourceTree="<group>")
 main_group = add("main-group", "PBXGroup", children=[
-    add("source-group", "PBXGroup", children=source_refs, name="Focal", sourceTree="<group>"),
+    add("source-group", "PBXGroup", children=source_refs, name="Lumiq", sourceTree="<group>"),
     add("resource-group", "PBXGroup", children=resource_refs, name="Resources", sourceTree="<group>"),
-    add("test-group", "PBXGroup", children=test_refs, name="FocalTests", sourceTree="<group>"), products
+    add("test-group", "PBXGroup", children=test_refs, name="LumiqTests", sourceTree="<group>"), products
 ], sourceTree="<group>")
 
 common = dict(SDKROOT="iphoneos", IPHONEOS_DEPLOYMENT_TARGET="17.0", SWIFT_VERSION="5.0",
               CLANG_ENABLE_MODULES="YES", CLANG_ENABLE_OBJC_ARC="YES", ENABLE_STRICT_OBJC_MSGSEND="YES",
               GCC_C_LANGUAGE_STANDARD="gnu17", SWIFT_STRICT_CONCURRENCY="minimal")
 app = dict(PRODUCT_NAME="$(TARGET_NAME)", PRODUCT_BUNDLE_IDENTIFIER="com.example.focal",
-           INFOPLIST_FILE="Focal/Resources/Info.plist", GENERATE_INFOPLIST_FILE="NO",
+           INFOPLIST_FILE="Lumiq/Resources/Info.plist", GENERATE_INFOPLIST_FILE="NO",
            ASSETCATALOG_COMPILER_APPICON_NAME="AppIcon", TARGETED_DEVICE_FAMILY="1",
            CODE_SIGN_STYLE="Automatic", CURRENT_PROJECT_VERSION="42", MARKETING_VERSION="3.1.0", VERSIONING_SYSTEM="apple-generic",
            SUPPORTED_PLATFORMS="iphoneos iphonesimulator", SUPPORTS_MACCATALYST="NO",
@@ -58,7 +58,7 @@ app = dict(PRODUCT_NAME="$(TARGET_NAME)", PRODUCT_BUNDLE_IDENTIFIER="com.example
            ENABLE_PREVIEWS="YES")
 test = dict(PRODUCT_NAME="$(TARGET_NAME)", PRODUCT_BUNDLE_IDENTIFIER="com.example.focal.tests",
             GENERATE_INFOPLIST_FILE="YES", TARGETED_DEVICE_FAMILY="1", CODE_SIGN_STYLE="Automatic",
-            TEST_HOST="$(BUILT_PRODUCTS_DIR)/Focal.app/Focal", BUNDLE_LOADER="$(TEST_HOST)",
+            TEST_HOST="$(BUILT_PRODUCTS_DIR)/Lumiq.app/Lumiq", BUNDLE_LOADER="$(TEST_HOST)",
             LD_RUNPATH_SEARCH_PATHS=["$(inherited)", "@executable_path/Frameworks", "@loader_path/Frameworks"])
 
 def configurations(name, settings):
@@ -82,22 +82,22 @@ cloud_config_phase = add("cloud-developer-config", "PBXShellScriptBuildPhase", b
 
 app_target = add("app-target", "PBXNativeTarget", buildConfigurationList=configurations("app", app),
                  buildPhases=[phase("app-sources", "PBXSourcesBuildPhase", app_sources), phase("app-frameworks", "PBXFrameworksBuildPhase", []), phase("app-resources", "PBXResourcesBuildPhase", resources), cloud_config_phase],
-                 buildRules=[], dependencies=[], name="Focal", productName="Focal", productReference=app_product, productType="com.apple.product-type.application")
-proxy = add("test-proxy", "PBXContainerItemProxy", containerPortal=identifier("project"), proxyType="1", remoteGlobalIDString=app_target, remoteInfo="Focal")
+                 buildRules=[], dependencies=[], name="Lumiq", productName="Lumiq", productReference=app_product, productType="com.apple.product-type.application")
+proxy = add("test-proxy", "PBXContainerItemProxy", containerPortal=identifier("project"), proxyType="1", remoteGlobalIDString=app_target, remoteInfo="Lumiq")
 dependency = add("test-dependency", "PBXTargetDependency", target=app_target, targetProxy=proxy)
 test_target = add("test-target", "PBXNativeTarget", buildConfigurationList=configurations("test", test),
                   buildPhases=[phase("test-sources", "PBXSourcesBuildPhase", test_sources), phase("test-frameworks", "PBXFrameworksBuildPhase", [])],
-                  buildRules=[], dependencies=[dependency], name="FocalTests", productName="FocalTests", productReference=test_product, productType="com.apple.product-type.bundle.unit-test")
+                  buildRules=[], dependencies=[dependency], name="LumiqTests", productName="LumiqTests", productReference=test_product, productType="com.apple.product-type.bundle.unit-test")
 project = add("project", "PBXProject", attributes=dict(BuildIndependentTargetsInParallel="YES", LastUpgradeCheck="1600", TargetAttributes={app_target: dict(CreatedOnToolsVersion="16.0"), test_target: dict(CreatedOnToolsVersion="16.0", TestTargetID=app_target)}),
               buildConfigurationList=configurations("project", common), compatibilityVersion="Xcode 14.0", developmentRegion="en", hasScannedForEncodings="0", knownRegions=["en", "Base"], mainGroup=main_group, productRefGroup=products, projectDirPath="", projectRoot="", targets=[app_target, test_target])
-project_path = ROOT / "Focal.xcodeproj"
+project_path = ROOT / "Lumiq.xcodeproj"
 project_path.mkdir(exist_ok=True)
 (project_path / "project.pbxproj").write_text("// !$*UTF8*$!\n" + serialize(dict(archiveVersion="1", classes={}, objectVersion="56", objects=objects, rootObject=project)) + "\n")
 
 def buildable(target, name, product):
-    return f'<BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="{target}" BuildableName="{product}" BlueprintName="{name}" ReferencedContainer="container:Focal.xcodeproj"/>'
+    return f'<BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="{target}" BuildableName="{product}" BlueprintName="{name}" ReferencedContainer="container:Lumiq.xcodeproj"/>'
 
-app_ref, test_ref = buildable(app_target, "Focal", "Focal.app"), buildable(test_target, "FocalTests", "FocalTests.xctest")
+app_ref, test_ref = buildable(app_target, "Lumiq", "Lumiq.app"), buildable(test_target, "LumiqTests", "LumiqTests.xctest")
 scheme = f'''<?xml version="1.0" encoding="UTF-8"?>
 <Scheme LastUpgradeVersion="1600" version="1.3">
   <BuildAction parallelizeBuildables="YES" buildImplicitDependencies="YES"><BuildActionEntries>
@@ -114,7 +114,7 @@ scheme = f'''<?xml version="1.0" encoding="UTF-8"?>
 '''
 scheme_path = project_path / "xcshareddata/xcschemes"
 scheme_path.mkdir(parents=True, exist_ok=True)
-(scheme_path / "Focal.xcscheme").write_text(scheme)
+(scheme_path / "Lumiq.xcscheme").write_text(scheme)
 
 info = dict(CFBundleDevelopmentRegion="$(DEVELOPMENT_LANGUAGE)", CFBundleDisplayName="Lumiq",
             CFBundleExecutable="$(EXECUTABLE_NAME)", CFBundleIdentifier="$(PRODUCT_BUNDLE_IDENTIFIER)",
@@ -131,7 +131,7 @@ info = dict(CFBundleDevelopmentRegion="$(DEVELOPMENT_LANGUAGE)", CFBundleDisplay
             NSLocationWhenInUseUsageDescription="Lumiq uses your location only when you request it to estimate golden-hour light. Location is not uploaded or added to photos.",
             NSMotionUsageDescription="Lumiq uses phone motion to wait for a steady hold before automatic framing and to provide an optional level guide.",
             NSPhotoLibraryAddUsageDescription="Save the photos you choose from Lumiq to your iPhone photo library.")
-(ROOT / "Focal/Resources/Info.plist").write_bytes(plistlib.dumps(info))
+(ROOT / "Lumiq/Resources/Info.plist").write_bytes(plistlib.dumps(info))
 privacy = dict(NSPrivacyTracking=False, NSPrivacyTrackingDomains=[], NSPrivacyCollectedDataTypes=[dict(NSPrivacyCollectedDataType="NSPrivacyCollectedDataTypePhotosorVideos",
                     NSPrivacyCollectedDataTypeLinked=True,NSPrivacyCollectedDataTypeTracking=False,
                     NSPrivacyCollectedDataTypePurposes=["NSPrivacyCollectedDataTypePurposeAppFunctionality"]),
@@ -143,8 +143,8 @@ privacy = dict(NSPrivacyTracking=False, NSPrivacyTrackingDomains=[], NSPrivacyCo
                    dict(NSPrivacyAccessedAPIType="NSPrivacyAccessedAPICategoryFileTimestamp", NSPrivacyAccessedAPITypeReasons=["C617.1"]),
                    dict(NSPrivacyAccessedAPIType="NSPrivacyAccessedAPICategoryDiskSpace", NSPrivacyAccessedAPITypeReasons=["E174.1"])
                ])
-(ROOT / "Focal/Resources/PrivacyInfo.xcprivacy").write_bytes(plistlib.dumps(privacy))
-assets = ROOT / "Focal/Resources/Assets.xcassets"
+(ROOT / "Lumiq/Resources/PrivacyInfo.xcprivacy").write_bytes(plistlib.dumps(privacy))
+assets = ROOT / "Lumiq/Resources/Assets.xcassets"
 (assets / "Contents.json").write_text(json.dumps(dict(info=dict(author="xcode", version=1)), indent=2))
 (assets / "DemoScene.imageset/Contents.json").write_text(json.dumps(dict(images=[dict(filename="scene.jpg", idiom="universal")], info=dict(author="xcode", version=1)), indent=2))
 (assets / "AppIcon.appiconset/Contents.json").write_text(json.dumps(dict(images=[dict(filename="AppIcon.png", idiom="universal", platform="ios", size="1024x1024")], info=dict(author="xcode", version=1)), indent=2))

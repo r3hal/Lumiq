@@ -41,7 +41,7 @@ test("learns tighter crops, technique and subject preferences", () => {
     ...Array.from({ length: 30 }, () => row("lost")),
   ];
   const g = buildGuidance(rows);
-  assert.equal(g.samples, 32); // "lost" says nothing about the pick
+  assert.equal(g.samples, 32);
   const all = g.guidance.join("\n");
   assert.match(all, /zoom in further/);
   assert.match(all, /"detail" picks are usually taken/);

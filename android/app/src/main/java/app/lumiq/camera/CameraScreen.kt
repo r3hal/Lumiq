@@ -78,6 +78,8 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.animateColorAsState
@@ -144,7 +146,6 @@ import kotlin.math.atan2
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-/** The main camera, laid out like the iPhone CameraView. */
 @Composable
 fun CameraScreen(
     app: AppState,
@@ -171,14 +172,12 @@ fun CameraScreen(
     val sony = app.sony
     val useSony = app.cameraSource == CameraSource.Sony
     val aspect = settings.aspect.ratio
-    // With a Sony, its live view is the viewfinder at the Sony's own frame shape.
     val viewAspect = if (useSony) sony.imageAspect else aspect
     DisposableEffect(granted, useSony) {
         if (useSony) sony.resume() else if (granted) camera.start(owner, aspect)
         onDispose { aiShot.stop(); camera.stop(); sony.pause() }
     }
     LaunchedEffect(aspect) { if (granted && !useSony) camera.setAspect(aspect) }
-    // Classic guide pauses while AI Shot is active (same as iPhone).
     LaunchedEffect(settings.guide, aiShot.phase.isActive) { camera.setGuideEnabled(settings.guide && !aiShot.phase.isActive) }
     LaunchedEffect(camera.guide?.ready) { if (camera.guide?.ready == true) app.haptics.soft() }
 
@@ -224,7 +223,7 @@ fun CameraScreen(
         if (useSony) { shootSony(); return }
         saving = true
         shots += 1
-        aiShot.photoTaken() // Learning: a photo taken while a shot is marked means the pick was good.
+        aiShot.photoTaken()
         app.haptics.medium()
         camera.takePhoto(settings.flash, settings.shutterSound) { file ->
             if (file == null) { saving = false; return@takePhoto }
@@ -242,7 +241,6 @@ fun CameraScreen(
 
     var askLearning by remember { mutableStateOf(false) }
 
-    // ✕ cancels until the shot is Ready; ↻ then finds a new one.
     fun aiShotTapped() {
         val phase = aiShot.phase
         if (phase == AIShotModel.Phase.Finding || phase == AIShotModel.Phase.Aiming || phase == AIShotModel.Phase.Zooming) {
@@ -270,36 +268,42 @@ fun CameraScreen(
         }
     }
 
-    // A short dark blink on the image when a photo is taken.
     val blink = remember { Animatable(0f) }
+    val held = rememberDeviceTilt(useSony)
+    val sideways = useSony && sony.hasFrame && abs(held.base) == 90f
     LaunchedEffect(shots) { if (shots > 0) { blink.snapTo(0.75f); blink.animateTo(0f, tween(320)) } }
 
     BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
         val bars = WindowInsets.systemBars.asPaddingValues()
         val statusBar = bars.calculateTopPadding()
         val navBar = bars.calculateBottomPadding()
-        // Immersive layout: the image starts at the top of the screen at the photo's exact shape (capture is
-        // cropped to the viewfinder), as wide as the screen. Frosted controls float on top of it, and the
-        // shutter row sits in a dark band at the bottom that the image may run under on tall shapes.
         val panel = 112.dp
-        val middle = 100.dp // hint, AI progress and lenses above the shutter row
+        val middle = 100.dp
         val fullHeight = (maxHeight - statusBar - navBar).coerceAtLeast(200.dp)
+        val panelTop = maxHeight - navBar - panel
         var width = maxWidth
         var height = (width.value / viewAspect).toFloat().dp
         if (height > fullHeight) { height = fullHeight; width = (height.value * viewAspect).toFloat().dp }
-        val imageBottom = statusBar + height
-        val panelTop = maxHeight - navBar - panel
-        // How far the floating controls reach into the image, so overlays on it stay clear of them.
-        val topInset = 58.dp
+        val sonyArea = (panelTop - statusBar).coerceAtLeast(120.dp)
+        var turnedWidth = sonyArea
+        if (sideways) {
+            turnedWidth = minOf(sonyArea, (maxWidth.value * viewAspect).toFloat().dp)
+            width = (turnedWidth.value / viewAspect).toFloat().dp; height = turnedWidth
+        }
+        val imageTop = if (useSony && height < sonyArea) statusBar + (sonyArea - height) / 2 else statusBar
+        val imageBottom = imageTop + height
+        val topInset = if (useSony && imageTop - statusBar >= 58.dp) 0.dp else 58.dp
         val bottomInset = (imageBottom - (panelTop - middle)).coerceAtLeast(0.dp)
         val imageUnderPanel = imageBottom > panelTop
-        // Center the hint and lenses in any black space under the image, else float them on its bottom edge.
         val gap = panelTop - imageBottom
         val middleLift = if (gap > middle) (gap - middle) / 2 else 0.dp
 
-        // The image.
-        Box(Modifier.align(Alignment.TopCenter).padding(top = statusBar).size(width, height).clipToBounds().background(Color.Black)) {
-            if (useSony) {
+        Box(Modifier.align(Alignment.TopCenter).padding(top = imageTop).size(width, height).clipToBounds().background(Color.Black), contentAlignment = Alignment.Center) {
+            if (sideways) {
+                Box(Modifier.requiredSize(turnedWidth, width).graphicsLayer { rotationZ = held.base }) {
+                    SonyViewfinder(app, saved = saved, saving = busy, onOpenSony = onOpenSony, topInset = 8.dp, bottomInset = 8.dp)
+                }
+            } else if (useSony) {
                 SonyViewfinder(app, saved = saved, saving = busy, onOpenSony = onOpenSony, topInset = topInset, bottomInset = bottomInset)
             } else if (granted && camera.access != CameraController.Access.Unavailable) {
                 Viewfinder(app, showExposure = showExposure, saved = saved, saving = busy, topInset = topInset, bottomInset = bottomInset)
@@ -310,7 +314,6 @@ fun CameraScreen(
             if (blink.value > 0f) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = blink.value)))
         }
 
-        // Top: photo shape on the left; flash, exposure and more on the right, all frosted over the image.
         Row(
             Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(top = statusBar + 10.dp, start = 12.dp, end = 12.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -361,7 +364,7 @@ fun CameraScreen(
                         MenuDivider()
                     }
                     MenuRow("Grid", Glyph.Grid, checked = settings.grid) { settings.updateGrid(!settings.grid) }
-                    MenuRow("Level", Glyph.Level, checked = settings.level) { settings.updateLevel(!settings.level) }
+                    MenuRow(if (useSony) "Level (phone camera)" else "Level", Glyph.Level, checked = settings.level) { settings.updateLevel(!settings.level) }
                     MenuRow("Classic live guide", Glyph.Aperture, checked = settings.guide) { settings.updateGuide(!settings.guide) }
                     MenuDivider()
                     MenuRow("Settings", Glyph.Sliders) { showOptions = false; onOpenSettings() }
@@ -369,7 +372,6 @@ fun CameraScreen(
             }
         }
 
-        // Above the shutter row: the hint pill, AI Shot's progress, then the lenses.
         Column(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(middle)
                 .offset(y = -(navBar + panel + middleLift)).padding(horizontal = 20.dp),
@@ -384,7 +386,6 @@ fun CameraScreen(
             }
         }
 
-        // Bottom band: library · shutter · AI Shot.
         Box(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(panel + navBar)
                 .background(if (imageUnderPanel) Color.Black.copy(alpha = 0.55f) else Color.Transparent)
@@ -425,7 +426,6 @@ private fun Viewfinder(app: AppState, showExposure: Boolean, saved: Boolean, sav
 
     Box(Modifier.fillMaxSize()) {
         AndroidView(factory = { camera.previewView }, modifier = Modifier.fillMaxSize().clipToBounds())
-        // Gestures: tap to focus, pinch to zoom.
         Box(
             Modifier.fillMaxSize()
                 .pointerInput(Unit) { detectTransformGestures { _, _, zoom, _ -> if (zoom != 1f) camera.pinch(zoom) } }
@@ -446,7 +446,6 @@ private fun Viewfinder(app: AppState, showExposure: Boolean, saved: Boolean, sav
                 drawRect(Palette.yellow, Offset(p.x - s / 2, p.y - s / 2), Size(s, s), style = Stroke(1.5.dp.toPx()))
             }
         }
-        // Only transient things sit on the image; guidance text and lenses are in the footer (like Framed).
         Column(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = bottomInset + 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -455,7 +454,6 @@ private fun Viewfinder(app: AppState, showExposure: Boolean, saved: Boolean, sav
             AnimatedVisibility(saved, enter = fadeIn(), exit = fadeOut()) { SavedBadge() }
             if (showExposure) ExposureStrip(camera)
         }
-        // While a photo is being taken and saved, the live view stays up with a progress pill.
         AnimatedVisibility(saving, Modifier.align(Alignment.Center), enter = fadeIn(), exit = fadeOut()) {
             Pill {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -496,7 +494,6 @@ private fun LevelOverlay(tilt: DeviceTilt) {
     }
 }
 
-/** How the phone is held and tilted while `active` (upright, sideways or upside down); unchanged while lying flat. */
 @Composable
 private fun rememberDeviceTilt(active: Boolean): DeviceTilt {
     val context = LocalContext.current
@@ -511,7 +508,7 @@ private fun rememberDeviceTilt(active: Boolean): DeviceTilt {
                 val x = event.values[0]
                 val y = event.values[1]
                 val z = event.values[2]
-                if (abs(z) > 8.5f) return // Flat on a table: no horizon.
+                if (abs(z) > 8.5f) return
                 val angle = Math.toDegrees(atan2(x.toDouble(), y.toDouble())).toFloat()
                 roll = LevelMath.smooth(roll, angle, 0.25f)
                 tilt = LevelMath.tilt(roll, tilt.base)
@@ -524,7 +521,6 @@ private fun rememberDeviceTilt(active: Boolean): DeviceTilt {
     return tilt
 }
 
-/** Classic guide: subject box, the thirds target and a line between them. */
 @Composable
 private fun ClassicGuideOverlay(reading: GuideReading?, topInset: Dp) {
     Box(Modifier.fillMaxSize()) {
@@ -556,7 +552,6 @@ private fun ClassicGuideOverlay(reading: GuideReading?, topInset: Dp) {
     }
 }
 
-/** The single guidance line above the lenses, in a frosted pill: AI Shot status/tip, classic guide, or the idle hint. */
 @Composable
 private fun HintPill(app: AppState) {
     val aiShot = app.aiShot
@@ -588,7 +583,6 @@ private fun HintPill(app: AppState) {
     }
 }
 
-/** How close the view is to the AI's shot: fills as you line it up, gold and full at Ready. */
 @Composable
 private fun ShotProgress(model: AIShotModel) {
     val ready = model.phase == AIShotModel.Phase.Ready
@@ -634,7 +628,6 @@ private fun ExposureStrip(camera: CameraController) {
     }
 }
 
-/** Lens stops in one frosted pill; the chosen one is white and shows the exact zoom. */
 @Composable
 private fun LensPill(camera: CameraController) {
     val stops = camera.zoomStops
@@ -664,12 +657,10 @@ private fun LensPill(camera: CameraController) {
 private fun zoomLabel(value: Double): String =
     if (abs(Math.round(value) - value) < 0.04) String.format(Locale.US, "%.0f×", value) else String.format(Locale.US, "%.1f×", value)
 
-/** "0.5" → ".5", "2.0" → "2": the compact labels of the lenses that are not selected. */
 private fun shortZoom(value: Double): String =
     if (abs(Math.round(value) - value) < 0.04) String.format(Locale.US, "%.0f", value)
     else String.format(Locale.US, "%.1f", value).removePrefix("0")
 
-/** A frosted surface for text floating on the camera image. */
 @Composable
 private fun FrostSurface(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Box(
@@ -679,7 +670,6 @@ private fun FrostSurface(modifier: Modifier = Modifier, content: @Composable () 
     ) { content() }
 }
 
-/** Round frosted icon button on the camera image; tinted while its panel or menu is open. */
 @Composable
 private fun FrostButton(glyph: Glyph, label: String, tint: Color, active: Boolean = false, onClick: () -> Unit) {
     Box(
@@ -689,7 +679,6 @@ private fun FrostButton(glyph: Glyph, label: String, tint: Color, active: Boolea
     ) { GlyphIcon(glyph, tint, 20.dp) }
 }
 
-/** Frosted pill control on the camera image (photo shape, Sony). */
 @Composable
 private fun FrostChip(active: Boolean, label: String, onClick: () -> Unit, content: @Composable RowScope.() -> Unit) {
     Row(
@@ -715,7 +704,6 @@ private fun ShutterButton(enabled: Boolean, busy: Boolean, ready: Boolean, onCli
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(if (pressed) 0.88f else 1f, spring(dampingRatio = 0.55f, stiffness = 600f), label = "shutter")
-    // The ring turns gold when AI Shot's shot is lined up.
     val ring by animateColorAsState(if (ready) Palette.yellow else Color.White, tween(250), label = "ring")
     Box(
         Modifier.size(80.dp).clip(CircleShape)
@@ -731,7 +719,6 @@ private fun ShutterButton(enabled: Boolean, busy: Boolean, ready: Boolean, onCli
     }
 }
 
-/** AI Shot (one tap) as a round ✦ button. While finding: ✕ cancels. Once a shot is marked: ↻ finds a new one. Long press for more. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun AIShotButton(phase: AIShotModel.Phase, enabled: Boolean, onClick: () -> Unit, onLongClick: () -> Unit) {
@@ -814,10 +801,8 @@ private fun PermissionView(denied: Boolean, unavailable: Boolean, onRetry: () ->
 private fun hasCameraPermission(context: Context) =
     ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
 
-/** Phone camera, or a Sony connected over Wi-Fi. */
 enum class CameraSource { Phone, Sony }
 
-/** The Sony's live view, with the same AI Shot, grid and level overlays as the phone camera. */
 @Composable
 private fun SonyViewfinder(app: AppState, saved: Boolean, saving: Boolean, onOpenSony: () -> Unit, topInset: Dp = 0.dp, bottomInset: Dp = 0.dp) {
     val sony = app.sony
@@ -837,16 +822,13 @@ private fun SonyViewfinder(app: AppState, saved: Boolean, saving: Boolean, onOpe
                 },
             )
             if (settings.grid || aiShot.phase.isActive) GridOverlay()
-            val tilt = rememberDeviceTilt(settings.level || aiShot.phase.isActive)
-            if (settings.level && !aiShot.phase.isActive) LevelOverlay(tilt)
-            if (aiShot.phase.isActive) AIShotOverlay(aiShot, tilt, topInset = topInset)
+            if (aiShot.phase.isActive) AIShotOverlay(aiShot, DeviceTilt(), topInset = topInset, showHorizon = false)
             focusPoint?.let { p ->
                 Canvas(Modifier.fillMaxSize()) {
                     val s = 64.dp.toPx()
                     drawRect(Palette.yellow, Offset(p.x - s / 2, p.y - s / 2), Size(s, s), style = Stroke(1.5.dp.toPx()))
                 }
             }
-            // AI Shot on the Sony also recommends camera settings for what you are shooting.
             val advice = aiShot.suggestion?.advice
             LaunchedEffect(aiShot.suggestion) { sony.clearAdviceResult() }
             if (aiShot.phase.isLocked && advice != null) {
@@ -884,7 +866,6 @@ private fun SonyViewfinder(app: AppState, saved: Boolean, saving: Boolean, onOpe
     }
 }
 
-/** "What are you shooting?" for the Sony: AI Shot recommends settings for the chosen kind of photo. */
 @Composable
 private fun IntentChips(selected: ShotIntent, onSelect: (ShotIntent) -> Unit, modifier: Modifier = Modifier) {
     Row(
@@ -906,7 +887,6 @@ private fun IntentChips(selected: ShotIntent, onSelect: (ShotIntent) -> Unit, mo
     }
 }
 
-/** AI Shot's recommended Sony settings, with one tap to set them on the camera. */
 @Composable
 private fun SonyAdviceCard(advice: SettingsAdvice, sony: SonyRemoteCamera, modifier: Modifier = Modifier) {
     var hidden by remember(advice) { mutableStateOf(false) }
@@ -960,7 +940,6 @@ private fun SonyAdviceCard(advice: SettingsAdvice, sony: SonyRemoteCamera, modif
     }
 }
 
-/** The Sony's exposure as the camera reports it (shown where the phone's lens buttons are). */
 @Composable
 private fun SonyExposureLine(sony: SonyRemoteCamera) {
     val t = sony.remote.telemetry

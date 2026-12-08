@@ -11,12 +11,10 @@ import kotlin.math.exp
 import kotlin.math.sqrt
 import kotlin.random.Random
 
-/** The AI Shot target + must hold still when the phone does, and still follow a real pan. */
 class AIShotSteadinessTest {
     private val width = 200
     private val height = 267
 
-    /** Smooth textured scene (blobs) shifted by (sx, sy) pixels, plus sensor noise. */
     private fun scene(sx: Double, sy: Double, noise: Double, random: Random): LumaFrame {
         val blobs = listOf(Triple(90.0, 120.0, 14.0), Triple(118.0, 140.0, 9.0), Triple(70.0, 150.0, 7.0), Triple(105.0, 100.0, 6.0))
         val data = ByteArray(width * height)
@@ -53,7 +51,6 @@ class AIShotSteadinessTest {
         val reduction = spread(input.drop(30)) / spread(still)
         assertTrue("noise only reduced ${reduction}x", reduction > 2.5)
 
-        // A pan of 0.3 of the view in one second is followed within a fraction of a second.
         val pan = OneEuroFilter(minCutoff = 0.6, beta = 4.0)
         var out = 0.0
         for (i in 0..45) out = pan.filter(0.2 + 0.3 * minOf(1.0, i / 30.0), i / 30.0)
@@ -67,7 +64,6 @@ class AIShotSteadinessTest {
         assertTrue("new $new should be far below old $old", new < old / 3)
     }
 
-    /** Std of the drawn target center (in 1080 px screen units) for the old and the new pipeline. */
     private fun jitter(): Pair<Double, Double> {
         val random = Random(3)
         val first = scene(0.0, 0.0, 12.0, random)
@@ -80,11 +76,9 @@ class AIShotSteadinessTest {
         val oldPoints = mutableListOf<Pair<Double, Double>>()
         val newPoints = mutableListOf<Pair<Double, Double>>()
         for (i in 0 until 150) {
-            // Hand tremor: up to ±0.3 px of real motion plus 12 levels of sensor noise.
             val frame = scene(random.nextDouble(-0.3, 0.3), random.nextDouble(-0.3, 0.3), 12.0, random)
             val rect = tracker.update(frame)!!.rect
             val t = i / 30.0
-            // Old: whole-pixel positions smoothed with a fixed 0.55 blend.
             oldX += (Math.round(rect.midX * width) / width.toDouble() - oldX) * 0.55
             oldY += (Math.round(rect.midY * height) / height.toDouble() - oldY) * 0.55
             val nx = filterX.filter(rect.midX, t)
