@@ -78,6 +78,8 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.animateColorAsState
@@ -272,6 +274,9 @@ fun CameraScreen(
 
     // A short dark blink on the image when a photo is taken.
     val blink = remember { Animatable(0f) }
+    // With a Sony, the phone is only a monitor: hold it sideways and the (landscape) picture turns to fill the screen.
+    val held = rememberDeviceTilt(useSony)
+    val sideways = useSony && sony.hasFrame && abs(held.base) == 90f
     LaunchedEffect(shots) { if (shots > 0) { blink.snapTo(0.75f); blink.animateTo(0f, tween(320)) } }
 
     BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
@@ -284,13 +289,22 @@ fun CameraScreen(
         val panel = 112.dp
         val middle = 100.dp // hint, AI progress and lenses above the shutter row
         val fullHeight = (maxHeight - statusBar - navBar).coerceAtLeast(200.dp)
+        val panelTop = maxHeight - navBar - panel
         var width = maxWidth
         var height = (width.value / viewAspect).toFloat().dp
         if (height > fullHeight) { height = fullHeight; width = (height.value * viewAspect).toFloat().dp }
-        val imageBottom = statusBar + height
-        val panelTop = maxHeight - navBar - panel
+        // The Sony picture is landscape: upright it sits in the middle of the space above the shutter row instead
+        // of a thin strip at the top; held sideways it is turned a quarter and fills that space.
+        val sonyArea = (panelTop - statusBar).coerceAtLeast(120.dp)
+        var turnedWidth = sonyArea // The picture's own width when turned (runs along the screen height).
+        if (sideways) {
+            turnedWidth = minOf(sonyArea, (maxWidth.value * viewAspect).toFloat().dp)
+            width = (turnedWidth.value / viewAspect).toFloat().dp; height = turnedWidth
+        }
+        val imageTop = if (useSony && height < sonyArea) statusBar + (sonyArea - height) / 2 else statusBar
+        val imageBottom = imageTop + height
         // How far the floating controls reach into the image, so overlays on it stay clear of them.
-        val topInset = 58.dp
+        val topInset = if (useSony && imageTop - statusBar >= 58.dp) 0.dp else 58.dp
         val bottomInset = (imageBottom - (panelTop - middle)).coerceAtLeast(0.dp)
         val imageUnderPanel = imageBottom > panelTop
         // Center the hint and lenses in any black space under the image, else float them on its bottom edge.
@@ -298,8 +312,13 @@ fun CameraScreen(
         val middleLift = if (gap > middle) (gap - middle) / 2 else 0.dp
 
         // The image.
-        Box(Modifier.align(Alignment.TopCenter).padding(top = statusBar).size(width, height).clipToBounds().background(Color.Black)) {
-            if (useSony) {
+        Box(Modifier.align(Alignment.TopCenter).padding(top = imageTop).size(width, height).clipToBounds().background(Color.Black), contentAlignment = Alignment.Center) {
+            if (sideways) {
+                // Laid out at the picture's own shape, then turned so it reads upright with the phone sideways.
+                Box(Modifier.requiredSize(turnedWidth, width).graphicsLayer { rotationZ = held.base }) {
+                    SonyViewfinder(app, saved = saved, saving = busy, onOpenSony = onOpenSony, topInset = 8.dp, bottomInset = 8.dp)
+                }
+            } else if (useSony) {
                 SonyViewfinder(app, saved = saved, saving = busy, onOpenSony = onOpenSony, topInset = topInset, bottomInset = bottomInset)
             } else if (granted && camera.access != CameraController.Access.Unavailable) {
                 Viewfinder(app, showExposure = showExposure, saved = saved, saving = busy, topInset = topInset, bottomInset = bottomInset)
@@ -361,7 +380,7 @@ fun CameraScreen(
                         MenuDivider()
                     }
                     MenuRow("Grid", Glyph.Grid, checked = settings.grid) { settings.updateGrid(!settings.grid) }
-                    MenuRow("Level", Glyph.Level, checked = settings.level) { settings.updateLevel(!settings.level) }
+                    MenuRow(if (useSony) "Level (phone camera)" else "Level", Glyph.Level, checked = settings.level) { settings.updateLevel(!settings.level) }
                     MenuRow("Classic live guide", Glyph.Aperture, checked = settings.guide) { settings.updateGuide(!settings.guide) }
                     MenuDivider()
                     MenuRow("Settings", Glyph.Sliders) { showOptions = false; onOpenSettings() }
@@ -837,9 +856,9 @@ private fun SonyViewfinder(app: AppState, saved: Boolean, saving: Boolean, onOpe
                 },
             )
             if (settings.grid || aiShot.phase.isActive) GridOverlay()
-            val tilt = rememberDeviceTilt(settings.level || aiShot.phase.isActive)
-            if (settings.level && !aiShot.phase.isActive) LevelOverlay(tilt)
-            if (aiShot.phase.isActive) AIShotOverlay(aiShot, tilt, topInset = topInset)
+            // No level here: the phone's sensor measures the phone, not the Sony (whose Wi-Fi API reports no tilt),
+            // so a horizon line would not line up with the picture. Use the level on the camera itself.
+            if (aiShot.phase.isActive) AIShotOverlay(aiShot, DeviceTilt(), topInset = topInset, showHorizon = false)
             focusPoint?.let { p ->
                 Canvas(Modifier.fillMaxSize()) {
                     val s = 64.dp.toPx()

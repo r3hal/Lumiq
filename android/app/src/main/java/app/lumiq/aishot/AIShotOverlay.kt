@@ -53,7 +53,7 @@ import kotlin.math.hypot
  * `tilt` is how the phone is held and tilted (works upright and sideways).
  */
 @Composable
-fun AIShotOverlay(model: AIShotModel, tilt: DeviceTilt, modifier: Modifier = Modifier, topInset: Dp = 0.dp) {
+fun AIShotOverlay(model: AIShotModel, tilt: DeviceTilt, modifier: Modifier = Modifier, topInset: Dp = 0.dp, showHorizon: Boolean = true) {
     val phase = model.phase
     val pulse = rememberInfiniteTransition(label = "finding")
     val breathe by pulse.animateFloat(0.94f, 1.06f, infiniteRepeatable(tween(800), RepeatMode.Reverse), label = "breathe")
@@ -97,7 +97,7 @@ fun AIShotOverlay(model: AIShotModel, tilt: DeviceTilt, modifier: Modifier = Mod
                 }
                 drawPlus(target, 8.dp.toPx(), Palette.yellow, 2.dp.toPx())
             }
-            if (phase.isActive) drawLevelReticle(center, tilt, ready, if (pinned) Palette.mint else Color.White)
+            if (phase.isActive) drawLevelReticle(center, tilt, ready, if (pinned) Palette.mint else Color.White, showHorizon)
         }
         if (phase.isLocked) {
             Box(Modifier.align(Alignment.TopCenter).padding(top = topInset + 12.dp)) { ShotPill(model) }
@@ -106,7 +106,7 @@ fun AIShotOverlay(model: AIShotModel, tilt: DeviceTilt, modifier: Modifier = Mod
 }
 
 /** Framed-style reticle: fixed side ticks, a horizon line that follows the tilt. */
-private fun DrawScope.drawLevelReticle(center: Offset, tilt: DeviceTilt, ready: Boolean, plusColor: Color) {
+private fun DrawScope.drawLevelReticle(center: Offset, tilt: DeviceTilt, ready: Boolean, plusColor: Color, showHorizon: Boolean = true) {
     val level = tilt.isLevel
     val tick = Color.White.copy(alpha = 0.75f)
     val gap = 56.dp.toPx()
@@ -117,7 +117,7 @@ private fun DrawScope.drawLevelReticle(center: Offset, tilt: DeviceTilt, ready: 
         drawLine(tick, Offset(center.x - gap - arm, center.y), Offset(center.x - gap, center.y), w)
         drawLine(tick, Offset(center.x + gap, center.y), Offset(center.x + gap + arm, center.y), w)
         val color = if (ready || level) Palette.yellow else Color.White.copy(alpha = 0.9f)
-        rotate(if (level) 0f else tilt.tilt.coerceIn(-45f, 45f), center) {
+        if (showHorizon || ready) rotate(if (level) 0f else tilt.tilt.coerceIn(-45f, 45f), center) {
             val half = (if (ready) gap + arm else gap - 8.dp.toPx())
             drawLine(color, Offset(center.x - half, center.y), Offset(center.x + half, center.y), 1.2.dp.toPx(), StrokeCap.Round)
         }

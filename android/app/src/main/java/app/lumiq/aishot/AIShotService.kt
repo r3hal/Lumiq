@@ -45,6 +45,7 @@ sealed class AIShotError(val userMessage: String) : Exception(userMessage) {
     object NotConfigured : AIShotError("AI Shot is not available in this build (no AI key was built in).")
     object NoFrame : AIShotError("No camera frame yet. Try again.")
     object Offline : AIShotError("No internet connection.")
+    object CameraWifiOnly : AIShotError("No internet: the camera's Wi-Fi has none. Turn on mobile data for AI Shot.")
     object Timeout : AIShotError("The AI took too long. Tap ↻ to retry.")
     object Unauthorized : AIShotError("The built-in AI key was refused. Install the latest Lumiq update.")
     object Quota : AIShotError("Free AI limit reached for now. Try again in a minute.")
@@ -395,7 +396,7 @@ class AIShotService(private val config: AIShotConfig) {
 
     private fun post(url: String, json: String, headers: Map<String, String>, readTimeoutMs: Int = 25_000): String {
         val connection = try {
-            URL(url).openConnection() as HttpURLConnection
+            app.lumiq.net.InternetRoute.open(URL(url))
         } catch (_: Exception) {
             throw AIShotError.NotConfigured
         }
@@ -416,7 +417,7 @@ class AIShotService(private val config: AIShotConfig) {
         } catch (_: SocketTimeoutException) {
             throw AIShotError.Timeout
         } catch (_: IOException) {
-            throw AIShotError.Offline
+            throw if (app.lumiq.net.InternetRoute.hasInternet()) AIShotError.Offline else AIShotError.CameraWifiOnly
         } finally {
             connection.disconnect()
         }

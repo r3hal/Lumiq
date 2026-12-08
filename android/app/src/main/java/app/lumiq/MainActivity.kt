@@ -91,6 +91,7 @@ class MainActivity : ComponentActivity() {
             statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
         )
+        app.lumiq.net.InternetRoute.init(applicationContext)
         val app = AppState(applicationContext)
         state = app
         // Optional update check on a fresh start (not when Android recreates the activity).

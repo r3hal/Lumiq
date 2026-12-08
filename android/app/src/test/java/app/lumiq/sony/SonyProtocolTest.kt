@@ -180,9 +180,10 @@ class SonyProtocolTest {
     }
 
     @Test fun liveViewSizeUsesOnlyAdvertisedValues() {
-        assertEquals("L", SonyLiveViewSize.largest(JSONArray("""["M",["M","L"]]""")))
-        assertEquals("M", SonyLiveViewSize.largest(JSONArray("""[["S","M"]]""")))
-        assertNull(SonyLiveViewSize.largest(JSONArray("""["XL"]""")))
+        assertEquals("M", SonyLiveViewSize.preferred(JSONArray("""["L",["M","L"]]""")))
+        assertEquals("M", SonyLiveViewSize.preferred(JSONArray("""[["S","M"]]""")))
+        assertEquals("L", SonyLiveViewSize.preferred(JSONArray("""[["S","L"]]""")))
+        assertNull(SonyLiveViewSize.preferred(JSONArray("""["XL"]""")))
     }
 
     @Test fun apiErrorsExplainRecovery() {

@@ -103,7 +103,7 @@ class AIShotLearning(context: Context) {
         if (!isAvailable) return
         io.launch {
             runCatching {
-                val c = URL("$base/v1/guidance").openConnection() as HttpURLConnection
+                val c = app.lumiq.net.InternetRoute.open(URL("$base/v1/guidance"))
                 c.connectTimeout = 6_000; c.readTimeout = 8_000
                 try {
                     if (c.responseCode == 200) guidance = LearningLogic.parseGuidance(c.inputStream.bufferedReader().use { it.readText() })
@@ -118,7 +118,7 @@ class AIShotLearning(context: Context) {
         val body = LearningLogic.feedbackJson(result, session, BuildConfig.VERSION_NAME)
         io.launch {
             runCatching {
-                val c = URL("$base/v1/feedback").openConnection() as HttpURLConnection
+                val c = app.lumiq.net.InternetRoute.open(URL("$base/v1/feedback"))
                 c.requestMethod = "POST"; c.doOutput = true
                 c.connectTimeout = 6_000; c.readTimeout = 8_000
                 c.setRequestProperty("Content-Type", "application/json")

@@ -261,14 +261,18 @@ class SonyLiveViewParser {
 
 /** Live-view size negotiation: only a size the camera actually advertises. */
 object SonyLiveViewSize {
-    fun largest(result: JSONArray): String? {
+    /**
+     * The live-view size to ask for: M (VGA) first. Sony cameras send L (XGA) far fewer times a second
+     * over Wi-Fi (about 3 fps instead of 15-30), and M is still plenty for the viewfinder and AI Shot.
+     */
+    fun preferred(result: JSONArray): String? {
         val available = when {
             result.length() >= 2 && result.opt(1) is JSONArray -> result.getJSONArray(1)
             result.length() == 1 && result.opt(0) is JSONArray -> result.getJSONArray(0)
             else -> return null
         }
         val values = (0 until available.length()).map { available.optString(it) }
-        return listOf("L", "M", "S").firstNotNullOfOrNull { preferred -> values.firstOrNull { it.uppercase() == preferred } }
+        return listOf("M", "L", "S").firstNotNullOfOrNull { preferred -> values.firstOrNull { it.uppercase() == preferred } }
     }
 }
 

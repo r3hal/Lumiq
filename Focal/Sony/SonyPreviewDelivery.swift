@@ -90,7 +90,7 @@ enum SonyLiveViewSize {
         if result.count >= 2, let values = result[1] as? [String] { available = values }
         else if result.count == 1, let values = result[0] as? [String] { available = values }
         else { return nil }
-        return ["L", "M", "S"].compactMap { preferred in
+        return ["M", "L", "S"].compactMap { preferred in
             available.first { $0.uppercased() == preferred }
         }.first
     }

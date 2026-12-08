@@ -23,7 +23,7 @@ enum AIShotError: Error, Equatable {
         case .notConfigured: return "Add a free AI server or Gemini key in Settings › AI Shot."
         case .noFrame: return "No camera frame yet. Try again."
         case .busy: return "The AI is busy right now. Tap ↻ to retry."
-        case .offline: return "No internet connection."
+        case .offline: return "No internet connection. On a camera's Wi-Fi, keep mobile data on for AI Shot."
         case .timeout: return "The AI took too long. Tap ↻ to retry."
         case .unauthorized: return "The AI key or app token was refused. Check Settings › AI Shot."
         case .quota: return "Free AI limit reached for now. Try again in a minute."
@@ -197,6 +197,8 @@ enum AIShotService {
     private static func send(_ request:URLRequest) async throws -> Data {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.timeoutIntervalForRequest = 25; configuration.timeoutIntervalForResource = 30
+        // A camera's Wi-Fi has no internet: let iOS use mobile data for AI Shot.
+        configuration.allowsCellularAccess = true; configuration.allowsExpensiveNetworkAccess = true; configuration.allowsConstrainedNetworkAccess = true
         let session = URLSession(configuration:configuration)
         defer { session.finishTasksAndInvalidate() }
         do {

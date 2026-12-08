@@ -132,6 +132,7 @@ class SonyRemoteCamera(context: Context) {
         if (!automatic) recovery.reset()
         close(preserveRequest = false)
         wantsConnection = true; host = selected; link = wifi
+        app.lumiq.net.InternetRoute.holdMobileData(true) // The camera Wi-Fi has no internet; AI Shot needs it.
         state = if (automatic) State.Reconnecting else State.Connecting
         message = if (automatic) "Restoring Sony live view…" else null
         val current = generation
@@ -207,11 +208,11 @@ class SonyRemoteCamera(context: Context) {
         if ("getMethodTypes" in methods) {
             runCatching { supported = SonyMethodCapabilities.names(sonyResult(api.call("getMethodTypes", listOf(""), 2_000))) }
         }
-        // Ask only for a live-view size the camera advertises; older firmware keeps its default.
+        // Ask only for a live-view size the camera advertises (M for a smooth stream); older firmware keeps its default.
         if ("setLiveviewSize" in methods) {
             val query = if ("getAvailableLiveviewSize" in methods) "getAvailableLiveviewSize" else "getSupportedLiveviewSize"
             if (query in methods) runCatching {
-                SonyLiveViewSize.largest(sonyResult(api.call(query)))?.let { api.call("setLiveviewSize", listOf(it)) }
+                SonyLiveViewSize.preferred(sonyResult(api.call(query)))?.let { api.call("setLiveviewSize", listOf(it)) }
             }
         }
         return Setup(methods, supported)
@@ -263,7 +264,7 @@ class SonyRemoteCamera(context: Context) {
         model = "Sony camera"; resolution = "—"; fps = null; imageAspect = 3.0 / 2
         isCapturing = false; isFocusing = false; controlFeedback = null
         frame = null; latestJpeg = null
-        if (!preserveRequest) wantsConnection = false
+        if (!preserveRequest) { wantsConnection = false; app.lumiq.net.InternetRoute.holdMobileData(false) }
         state = State.Disconnected
     }
 

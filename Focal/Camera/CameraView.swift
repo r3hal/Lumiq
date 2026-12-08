@@ -10,6 +10,7 @@ struct CameraView: View {
     @State private var source: CameraSource = .iPhone
     @State private var immersivePreviewAspect = 0.75
     @State private var sonyFullFrame = true
+    @State private var sonyTurn: Double = 0
     @EnvironmentObject private var library: PhotoLibrary
     @EnvironmentObject private var settings: CameraSettings
     @Environment(\.scenePhase) private var scenePhase
@@ -74,17 +75,38 @@ struct CameraView: View {
                 sonyFullFrame: sonyFullFrame, sonyAspect: sony.imageAspect, width: Double(geometry.size.width), height: Double(availableHeight))
             let aspect: CGFloat = CGFloat(targetAspect)
             let width: CGFloat = min(geometry.size.width, availableHeight * aspect)
+            let sideways: Bool = source == .sony && sony.hasFrame && sonyTurn != 0
+            let turnedWidth: CGFloat = min(availableHeight, geometry.size.width * aspect)
             VStack(spacing: 0) {
                 toolbar.frame(height: 50)
                 professionalStatus.frame(height:44)
-                ZStack { viewfinder.frame(width: width, height: width / aspect) }
+                ZStack {
+                    if sideways {
+                        viewfinder.frame(width: turnedWidth, height: turnedWidth / aspect)
+                            .rotationEffect(.degrees(sonyTurn))
+                            .frame(width: turnedWidth / aspect, height: turnedWidth)
+                    } else {
+                        viewfinder.frame(width: width, height: width / aspect)
+                    }
+                }
                     .frame(maxWidth: .infinity, maxHeight: .infinity).zIndex(1)
                 footer.frame(height: footerHeight)
             }
             .onChange(of: targetAspect, initial: true) { _, value in immersivePreviewAspect = value }
+            .onAppear { UIDevice.current.beginGeneratingDeviceOrientationNotifications(); updateSonyTurn() }
+            .onReceive(NotificationCenter.default.publisher(for: UIDevice.orientationDidChangeNotification)) { _ in updateSonyTurn() }
         }
         .background(Palette.ink.ignoresSafeArea())
         .foregroundStyle(Palette.text)
+    }
+
+    private func updateSonyTurn() {
+        switch UIDevice.current.orientation {
+        case .landscapeLeft: sonyTurn = 90
+        case .landscapeRight: sonyTurn = -90
+        case .portrait, .portraitUpsideDown: sonyTurn = 0
+        default: break
+        }
     }
 
     private var lifecycleCamera: some View {

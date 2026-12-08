@@ -48,8 +48,8 @@
     },
     "Focal/Camera/CameraView.swift": {
       "before": "cd2a9f94dd1f95f756254754688d0aebcd1eb925e3e514b0fa591720faa5b536",
-      "after": "d9b6fa0faf71583fe50ff36f3e791c619d67e5e8788c5d9c3f32a86181ce40a8",
-      "reason": "Reviewed Lumiq 3.1 guidance presentation, aiming, power and lifecycle update; see docs/LUMIQ_3_1_IMPROVEMENTS.md; Reviewed AI Shot (Framed-style one-tap shot, frame handler, cancel/rescan button); see README AI Shot; Reviewed Sony AI Shot (live-view frames, intent picker, settings advice card)"
+      "after": "0047f6dd67852292114a1294209463cb4b4d528922b23404e60a0966e9051d6a",
+      "reason": "Reviewed Lumiq 3.1 guidance presentation, aiming, power and lifecycle update; see docs/LUMIQ_3_1_IMPROVEMENTS.md; Reviewed AI Shot (Framed-style one-tap shot, frame handler, cancel/rescan button); see README AI Shot; Reviewed Sony AI Shot (live-view frames, intent picker, settings advice card); Reviewed Sony picture turned to fill the screen when the phone is held sideways"
     },
     "Focal/Composition/AutomaticGuidance.swift": {
       "before": "52b3b09703eb6c9cb48c4fc0f9c03acf1d148b20367a934c6646e8d88488127a",
@@ -65,6 +65,11 @@
       "before": "cb891e856e0f8b807452a82321930a60560dc791469e47c8e547115412e59b1b",
       "after": "dbd37f70a95833b7b59af34adb291d923f5c5e2636198f483408029a92ee61e2",
       "reason": "Reviewed Lumiq 3.1 guidance presentation, aiming, power and lifecycle update; see docs/LUMIQ_3_1_IMPROVEMENTS.md"
+    },
+    "Focal/Sony/SonyPreviewDelivery.swift": {
+      "before": "82e75fe14d9cf5da782a36699ebcf006b9fc00f9a9019dad99341e1597c78713",
+      "after": "056a3eed78455b7c3676f1e634aad4de8d6c447576b6f8019ee3084d0c79e429",
+      "reason": "Reviewed Sony live view asks for the M size first (L streams at about 3 fps over Wi-Fi)"
     }
   },
   "preservedSHA256": {

@@ -21,7 +21,8 @@ final class SonyPreviewTests: XCTestCase {
         XCTAssertTrue(new.offer(3)); XCTAssertEqual(new.take(), 3)
     }
     func testOnlyAdvertisedSonySizesCanBeNegotiated() {
-        XCTAssertEqual(SonyLiveViewSize.largest(in: ["M", ["S", "M", "L"]]), "L")
+        XCTAssertEqual(SonyLiveViewSize.largest(in: ["L", ["S", "M", "L"]]), "M")
+        XCTAssertEqual(SonyLiveViewSize.largest(in: [["S", "L"]]), "L")
         XCTAssertEqual(SonyLiveViewSize.largest(in: [["S", "M"]]), "M")
         XCTAssertEqual(SonyLiveViewSize.largest(in: ["M", ["S"]]), "S")
         XCTAssertNil(SonyLiveViewSize.largest(in: ["L", ["unknown"]]))
