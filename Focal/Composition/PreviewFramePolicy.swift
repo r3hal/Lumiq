@@ -1,6 +1,5 @@
 import Foundation
 
-/// The preview never waits on Vision, and Vision never holds its camera buffer.
 struct PreviewAnalysisScheduler {
     init(interval: TimeInterval = 0.25) { self.interval = max(0.1,interval) }
     var interval: TimeInterval = 0.25
@@ -11,15 +10,10 @@ struct PreviewAnalysisScheduler {
         busy = true; lastAdmission = timestamp; return true
     }
     mutating func finish() { busy = false }
-    /// Low Power Mode asks apps to cut periodic work. Guidance keeps running
-    /// at a slower cadence (never faster than the thermal interval) instead of
-    /// being disabled; an invalid input falls back to a conservative rate.
     static func powerAdjusted(_ interval: TimeInterval, lowPowerMode: Bool) -> TimeInterval {
         guard interval.isFinite, interval > 0 else { return 0.8 }
         return lowPowerMode ? max(interval, 0.4) : interval
     }
-    // Keep thermalInterval last: the Linux portable harness strips from it to
-    // the end of this type because Linux Foundation lacks ThermalState.
     static func thermalInterval(_ state:ProcessInfo.ThermalState) -> TimeInterval {
         switch state {
         case .nominal: return 0.25
@@ -31,8 +25,6 @@ struct PreviewAnalysisScheduler {
     }
 }
 
-/// Camera configuration receives the newest gesture value rather than a queue
-/// of obsolete pinch positions. Caller supplies the synchronization/dispatch.
 struct ZoomRequestCoalescer {
     private var pending: Double?
     private var scheduled = false

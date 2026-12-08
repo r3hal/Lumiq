@@ -3,7 +3,6 @@ import ImageIO
 import UniformTypeIdentifiers
 import UIKit
 
-/// Render preview derivatives separately; never replace a captured file.
 enum ImageEditor {
     private static let context = CIContext(options: [.cacheIntermediates: false])
     static func render(_ source: CIImage, recipe: EditRecipe, maxPixels: CGFloat? = nil) -> CIImage {

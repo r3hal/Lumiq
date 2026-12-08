@@ -10,7 +10,6 @@ import org.junit.Assert.fail
 import org.junit.Test
 import java.util.Base64
 
-/** Port of FocalTests/SonyProtocolTests.swift. */
 class SonyProtocolTest {
     private val host = "192.168.122.1"
     private val jpeg = bytes(0xff, 0xd8, 0xff, 0xda, 0, 8, 1, 1, 0, 0, 63, 0, 0x10, 0x20, 0xff, 0xd9)
@@ -153,7 +152,6 @@ class SonyProtocolTest {
         assertFrames(listOf(jpeg), parser.append(jpeg))
     }
 
-    /** A real 320×240 JPEG (made with an image library), wrapped, padded and fed in 17-byte pieces. */
     @Test fun realEncodedJpegSurvivesWrappedFragmentedStream() {
         val encoded = Base64.getDecoder().decode(REAL_JPEG)
         val stream = packet(bytes(0, 1) + encoded + bytes(0, 0), padding = 7)
@@ -163,7 +161,6 @@ class SonyProtocolTest {
         assertEquals(320 to 240, jpegSize(result.first()))
     }
 
-    /** Width and height from the JPEG's start-of-frame segment. */
     private fun jpegSize(b: ByteArray): Pair<Int, Int> {
         var i = 2
         while (i + 9 < b.size) {

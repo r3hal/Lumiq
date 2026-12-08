@@ -4,12 +4,6 @@ import org.json.JSONObject
 import java.util.Locale
 import kotlin.math.abs
 
-/**
- * Camera-settings advice for AI Shot on a camera whose exposure the app can set (a Sony over Wi-Fi).
- * The AI sees the view, what the photographer wants to shoot, and the values this camera, lens and mode
- * allow right now; it may only pick from those values. Mirrors Focal/AIShot/SettingsAdvice.swift and
- * ai-server/src/advice.js.
- */
 enum class ShotIntent(val key: String, val label: String, val brief: String) {
     Auto("auto", "Auto", "Work out what the photo is about and set the camera for that."),
     Portrait("portrait", "Portrait", "A portrait: blurred background with a wide aperture, sharp eyes, natural skin tones."),
@@ -27,15 +21,11 @@ enum class AdviceSetting(val key: String, val title: String) {
     Compensation("compensation", "Exposure"),
 }
 
-/** What the AI may choose from: the settings the app can change right now, each with its allowed values. */
 data class SettingsContext(
     val intent: ShotIntent,
-    /** The camera's exposure mode as it reports it, e.g. "Aperture" or "Program Auto". */
     val mode: String?,
     val current: Map<AdviceSetting, String>,
-    /** Only settings the camera lets the app write now; values are exact camera tokens. */
     val options: Map<AdviceSetting, List<String>>,
-    /** Settings the camera has but does not let the app change in this mode (e.g. aperture in Program Auto). */
     val locked: Set<AdviceSetting> = emptySet(),
 )
 
@@ -47,7 +37,6 @@ data class SettingsAdvice(
     val scene: String,
     val changes: List<SettingChange>,
     val why: String,
-    /** Dial letter (M, A, S or P) when the current mode keeps a needed setting locked. */
     val modeHint: String?,
 ) {
     val isEmpty get() = changes.isEmpty() && modeHint == null
@@ -57,7 +46,6 @@ object SettingsAdviceLogic {
     val SCENES = listOf("portrait", "motion", "landscape", "night", "detail", "general")
     private val MODES = mapOf("M" to "Manual", "A" to "Aperture", "S" to "Shutter", "P" to "Program Auto")
 
-    /** Added to the AI Shot prompt when the camera's settings can be set. */
     fun prompt(c: SettingsContext): String {
         val lines = StringBuilder()
         lines.append("\nThis view comes from a camera in exposure mode \"${c.mode ?: "unknown"}\". The photographer is shooting: ${c.intent.brief}\n")
@@ -79,7 +67,6 @@ object SettingsAdviceLogic {
         return lines.toString()
     }
 
-    /** The advice in a model's (or the Lumiq server's) JSON answer, checked against what the camera allows. */
     fun parse(root: JSONObject, c: SettingsContext): SettingsAdvice? {
         val settings = root.optJSONObject("settings")
         val changes = mutableListOf<SettingChange>()
@@ -111,7 +98,6 @@ object SettingsAdviceLogic {
         }
     }
 
-    /** The allowed value the AI meant, or null. Never returns anything outside [options]. */
     fun match(setting: AdviceSetting, raw: Any?, options: List<String>): String? {
         if (raw == null || options.isEmpty()) return null
         val text = raw.toString().trim()
@@ -146,7 +132,6 @@ object SettingsAdviceLogic {
 
     private fun number(text: String): Double? = text.trim().removeSuffix("EV").removeSuffix("ev").trim().replace("+", "").toDoubleOrNull()
 
-    /** How a value is shown to the photographer. */
     fun display(setting: AdviceSetting, value: String): String = when (setting) {
         AdviceSetting.Aperture -> "f/$value"
         AdviceSetting.Iso -> if (value.equals("auto", true)) "ISO auto" else "ISO $value"
@@ -155,7 +140,6 @@ object SettingsAdviceLogic {
         AdviceSetting.WhiteBalance -> value
     }
 
-    /** Exposure compensation as an allowed-value token. */
     fun evToken(ev: Double): String = String.format(Locale.US, "%+.1f", ev).let { if (it == "-0.0") "+0.0" else it }
 
     fun modeName(letter: String) = MODES[letter] ?: letter

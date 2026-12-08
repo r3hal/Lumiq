@@ -62,7 +62,6 @@ struct RecommendationMemory {
         if timestamp-shownAt >= 1.8, timestamp-pendingAt >= delay, pendingSamples >= 2 {
             shown = decision; issueAtShown = decision.issue; factsAtShown = assessment; shownAt = timestamp; pending = nil
         }
-        // A sudden crop reversal never continues the unsafe old crop advice.
         if cropReversal, shown?.action != decision.action {
             return .init(action:.hold,text:"Hold this frame while guidance reassesses",confidence:decision.confidence,issue:0)
         }

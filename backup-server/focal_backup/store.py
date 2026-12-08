@@ -14,12 +14,10 @@ from urllib.parse import urlparse
 
 TARGET_FOLDER_ID = "1z7BpcVwsZAJ5ruPRHKbJ6VbnsQbOhrkU"
 
-
 class Problem(Exception):
     def __init__(self, code: str, status: int = 400):
         super().__init__(code)
         self.code, self.status = code, status
-
 
 @dataclass(frozen=True)
 class Settings:
@@ -41,7 +39,6 @@ class Settings:
 
     @classmethod
     def from_env(cls):
-        # Do not include environment values in errors or logs.
         try:
             result = cls(Path(os.environ["FOCAL_DATA"]), os.environ["PUBLIC_BASE_URL"].rstrip("/"),
                          os.environ["TOKEN_ENCRYPTION_KEY"], os.environ["ADMIN_TOKEN"],
@@ -60,10 +57,8 @@ class Settings:
             raise RuntimeError("Use a strong admin token and a Google web OAuth client")
         return result
 
-
 def digest(value: str) -> str:
     return hashlib.sha256(value.encode()).hexdigest()
-
 
 class Store:
     def __init__(self, settings: Settings):
@@ -72,8 +67,6 @@ class Store:
         self.files = settings.data / "files"
         self.files.mkdir(exist_ok=True, mode=0o700)
         self.db_path = settings.data / "backup.sqlite3"
-        # Never reinterpret legacy receipts or resumable sessions as exact-folder
-        # backups. A separate data volume also gives devices a new destination ID.
         if self.db_path.exists():
             with sqlite3.connect(self.db_path) as previous:
                 try:
@@ -142,7 +135,6 @@ class Store:
         cookie, csrf = secrets.token_urlsafe(32), secrets.token_urlsafe(32)
         with self.transaction() as db:
             db.execute("DELETE FROM owner_sessions WHERE expires<?", (time.time(),))
-            # Each successful owner OAuth login supersedes prior setup sessions.
             db.execute("DELETE FROM owner_sessions")
             db.execute("INSERT INTO owner_sessions VALUES(?,?,?)", (digest(cookie), digest(csrf), time.time()+600))
         return cookie, csrf
@@ -258,7 +250,7 @@ class Store:
                 output.seek(0, 2)
                 if output.tell() < start:
                     raise Problem("integrity", 409)
-                output.truncate(start)  # Undo an uncommitted append after a crash.
+                output.truncate(start)
                 output.seek(start)
                 output.write(data)
                 output.flush()
@@ -289,8 +281,6 @@ class Store:
                 return
             if broken or row["error"] in ("integrity", "missing_original"):
                 path.unlink(missing_ok=True)
-                # Keep any pre-generated Drive ID: a resumed upload still cannot
-                # overwrite another file or create a second copy after a lost ACK.
                 db.execute("UPDATE resources SET state='uploading',offset=0,error=NULL,attempts=0,retry_at=0,session=NULL WHERE key=?", (row["key"],))
             else:
                 db.execute("UPDATE resources SET state='pendingDrive',error=NULL,attempts=0,retry_at=0 WHERE key=?", (row["key"],))

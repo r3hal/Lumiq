@@ -1,6 +1,5 @@
 import Foundation
 
-/// An earlier, bounded live-preview representation. Never a full-resolution still.
 struct WideScenePreview {
     let data: Data
     let pixelWidth: Int
@@ -33,8 +32,6 @@ struct FramedCapture {
     }
 }
 
-/// Analysis-queue state only. Retains pixels at the aligned pre-zoom moment;
-/// creates a save payload only in response to a user shutter request.
 struct ShotCaptureSession {
     private var plan: AutomaticShotPlan?
     private var widePreview: WideScenePreview?
@@ -42,7 +39,6 @@ struct ShotCaptureSession {
     private var lastEligible: TimeInterval?
     private var verifiedZoom: Double?
     mutating func select(_ plan:AutomaticShotPlan,preview:WideScenePreview?) {
-        // A retry of the same composition keeps the original pre-zoom preview.
         if self.plan?.id != plan.id { widePreview = preview; wideStartingZoom = plan.startingZoom }
         self.plan = plan; lastEligible = nil; verifiedZoom = nil
     }
@@ -56,9 +52,6 @@ struct ShotCaptureSession {
         guard let bounds, label == plan.subjectLabel, confidence >= 0.65,
               plan.achieved(bounds:bounds,zoom:zoom,previewAspect:aspect),
               plan.safeRemainingCrop(bounds:bounds,zoom:zoom,observedRegions:[],projectToTarget:false) else {
-            // This cannot produce a paired capture without fresh verification.
-            // Retain the timestamped wide preview until this shot is discarded,
-            // so a brief movement/recovery does not silently remove its pair.
             lastEligible = nil; verifiedZoom = nil; return
         }
         lastEligible = timestamp; verifiedZoom = zoom

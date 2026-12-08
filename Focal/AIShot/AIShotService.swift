@@ -1,10 +1,6 @@
 import Foundation
 import Security
 
-/// One AI decision for the current view, in the style of "tap ✦ → marked shot".
-/// `frame` is the part of the visible viewfinder (normalized, top-left origin)
-/// that should become the final photo. Width == height in normalized units
-/// means it has the same shape as the viewfinder.
 struct AIShotSuggestion: Equatable, Sendable {
     var subject: String
     var tip: String
@@ -12,7 +8,6 @@ struct AIShotSuggestion: Equatable, Sendable {
     var frame: CGRect
     var zoom: Double
     var provider: String
-    /// Camera settings for this shot, when the camera's settings can be set (Sony).
     var advice: SettingsAdvice? = nil
 }
 
@@ -39,14 +34,10 @@ struct AIShotRequest: Sendable {
     var zoom: Double
     var minimumZoom: Double
     var maximumZoom: Double
-    /// The photographer zooms the lens by hand (Sony): the app cannot zoom, but the crop may still be tighter.
     var zoomsByHand = false
-    /// The camera settings the AI may recommend (Sony); nil for the iPhone camera.
     var settings: SettingsContext? = nil
 }
 
-/// Settings for the external, free AI. Server URL and token live in
-/// UserDefaults; the optional direct Gemini key lives in the Keychain.
 enum AIShotConfiguration {
     static let serverKey = "aiShot.serverURL"
     static let tokenKey = "aiShot.appToken"
@@ -62,10 +53,8 @@ enum AIShotConfiguration {
         let token = UserDefaults.standard.string(forKey:tokenKey)?.trimmingCharacters(in:.whitespacesAndNewlines)
         return token?.isEmpty == false ? token : nil
     }
-    /// A key typed in Settings wins; otherwise the key built into this app (if any).
     static var geminiKey: String? { personalGeminiKey ?? builtInGeminiKey }
     static var personalGeminiKey: String? { AIShotKeychain.read(geminiKeychainAccount) }
-    /// Injected at build time from the LUMIQ_GEMINI_KEY Codemagic secret via Info.plist; never in git.
     static var builtInGeminiKey: String? {
         guard let value = (Bundle.main.object(forInfoDictionaryKey:"LumiqGeminiKey") as? String)?
                 .trimmingCharacters(in:.whitespacesAndNewlines),
@@ -82,7 +71,6 @@ enum AIShotService {
         throw AIShotError.notConfigured
     }
 
-    // MARK: Lumiq AI server (Cloudflare Worker in /ai-server)
     private static func viaServer(_ url:URL,_ request:AIShotRequest) async throws -> AIShotSuggestion {
         var http = URLRequest(url:url,cachePolicy:.reloadIgnoringLocalCacheData,timeoutInterval:25)
         http.httpMethod = "POST"
@@ -112,11 +100,8 @@ enum AIShotService {
             advice:request.settings.flatMap { SettingsAdviceLogic.parse(root,$0) }),request)
     }
 
-    // MARK: Direct Gemini (free key from aistudio.google.com) — no server needed
     private static func viaGemini(_ key:String,_ request:AIShotRequest) async throws -> AIShotSuggestion {
         var lastError: Error = AIShotError.invalidResponse
-        // Google models are often overloaded (503) or slow: a busy model falls through to the next, the open
-        // Gemma 4 vision model on the same key is a fast backup, and the last entry retries after a short pause.
         let models: [(String,TimeInterval)] = [("gemini-flash-latest",8),("gemma-4-26b-a4b-it",12),("gemini-flash-lite-latest",10),("gemma-4-26b-a4b-it",12)]
         for (index,(model,timeout)) in models.enumerated() {
             if index == models.count-1 { try await Task.sleep(nanoseconds:1_500_000_000) }
@@ -127,7 +112,6 @@ enum AIShotService {
             http.setValue(key,forHTTPHeaderField:"x-goog-api-key")
             http.httpBody = try JSONSerialization.data(withJSONObject:[
                 "contents":[["role":"user","parts":[["text":prompt(request)],["inlineData":["mimeType":"image/jpeg","data":request.jpeg.base64EncodedString()]]]]],
-                // No thinkingConfig: current models reject thinkingBudget = 0 with HTTP 400.
                 "generationConfig":["temperature":0.3,"maxOutputTokens":2048,"responseMimeType":"application/json"]])
             do {
                 let data = try await send(http)
@@ -156,7 +140,6 @@ enum AIShotService {
         """
     }
 
-    /// Mirrors ai-server/src/index.js `normalize` so both paths behave the same.
     static func parseModelJSON(_ text:String,request:AIShotRequest,provider:String) throws -> AIShotSuggestion {
         guard let start = text.firstIndex(of:"{"), let end = text.lastIndex(of:"}"), start < end,
               let root = try? JSONSerialization.jsonObject(with:Data(text[start...end].utf8)) as? [String:Any],
@@ -171,7 +154,6 @@ enum AIShotService {
             zoom:request.zoom,provider:provider,advice:request.settings.flatMap { SettingsAdviceLogic.parse(root,$0) }),request,fitShape:true)
     }
 
-    /// Fits the crop to the viewfinder shape, keeps it reachable and on screen.
     static func validated(_ raw:AIShotSuggestion,_ request:AIShotRequest,fitShape:Bool = false) throws -> AIShotSuggestion {
         var s = raw
         let f = s.frame
@@ -197,7 +179,6 @@ enum AIShotService {
     private static func send(_ request:URLRequest) async throws -> Data {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.timeoutIntervalForRequest = 25; configuration.timeoutIntervalForResource = 30
-        // A camera's Wi-Fi has no internet: let iOS use mobile data for AI Shot.
         configuration.allowsCellularAccess = true; configuration.allowsExpensiveNetworkAccess = true; configuration.allowsConstrainedNetworkAccess = true
         let session = URLSession(configuration:configuration)
         defer { session.finishTasksAndInvalidate() }

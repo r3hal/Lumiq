@@ -3,8 +3,6 @@ import Foundation
 import FoundationNetworking
 #endif
 
-/// Background transfers always read a bounded on-disk chunk. There is no
-/// completion-handler upload task, in-memory RAW upload or camera dependency.
 final class BackupBackgroundSession:NSObject,URLSessionDataDelegate,BackupTransferTransport,@unchecked Sendable {
     typealias Completion = @Sendable(String,BackupHTTPResult?,BackupProblem?) async -> Void
     private let lock = NSLock()
@@ -76,7 +74,6 @@ final class BackupBackgroundSession:NSObject,URLSessionDataDelegate,BackupTransf
         Task { await handler(tag,result,problem);self.group.leave() }
     }
     func urlSessionDidFinishEvents(forBackgroundURLSession session:URLSession) {
-        // Persist delegate results before acknowledging delivery to iOS.
         lock.lock();let completion = finishedEvents;finishedEvents = nil;eventsFinished = completion == nil;lock.unlock()
         if let completion { group.notify(queue:.main,execute:completion) }
     }

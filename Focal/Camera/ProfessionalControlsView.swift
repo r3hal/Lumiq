@@ -84,7 +84,7 @@ struct ProfessionalControlsView: View {
             let limits = camera.controls.durationRange ?? ((1/1000.0)...(1/30.0))
             return log2(limits.lowerBound)...log2(limits.upperBound)
         case .ev: return Double(camera.exposureRange.lowerBound)...Double(camera.exposureRange.upperBound)
-        case .whiteBalance: return 2000...10000 // Requested temperature; device gains enforce actual support.
+        case .whiteBalance: return 2000...10000
         case .focus: return 0...1
         }
     }
@@ -159,7 +159,6 @@ private struct NativeFocusLoupe: UIViewRepresentable {
     func updateUIView(_ container:UIView,context:Context) {
         guard let surface = container.viewWithTag(77), let layer = surface.layer as? AVCaptureVideoPreviewLayer else { return }
         layer.session = session; layer.videoGravity = .resizeAspectFill
-        // Layout is deferred until SwiftUI assigns the representable's bounds.
         DispatchQueue.main.async {
             surface.frame = container.bounds.insetBy(dx:-container.bounds.width/2,dy:-container.bounds.height/2)
             if let connection = layer.connection {

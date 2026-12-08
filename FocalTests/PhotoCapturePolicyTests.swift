@@ -1,7 +1,6 @@
 import XCTest
 @testable import Focal
 
-/// Capability fixtures test policy, not hardware support or real DNG encoding.
 final class PhotoCapturePolicyTests: XCTestCase {
     private let bayer = RAWPhotoFormat(pixelFormat:17,kind:.bayer)
     private let proRAW = RAWPhotoFormat(pixelFormat:29,kind:.appleProRAW)
@@ -70,7 +69,6 @@ final class PhotoCapturePolicyTests: XCTestCase {
         }
     }
     func testRAWDeliveryRequiresDataButProcessedOnlyCaptureDoesNot() throws {
-        // Placeholder bytes exercise presence validation, not DNG validity.
         let raw = try PhotoCaptureCapabilities(rawFormats:[proRAW]).selection(rawRequested:true,encoding:.jpeg)
         XCTAssertNoThrow(try raw.validateDelivery(rawData:Data([1,2,3])))
         let processed = try PhotoCaptureCapabilities().selection(rawRequested:false,encoding:.jpeg)

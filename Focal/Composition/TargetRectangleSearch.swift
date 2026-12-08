@@ -1,9 +1,7 @@
 import Foundation
 
-/// Independent, bounded photographic heuristics over observed pixels. Not a
-/// learned aesthetic model and not a promise of a globally best photograph.
 enum TargetRectangleSearch {
-    static let minimumGain = 0.12 // Avoid unnecessary crops of an already strong portrait.
+    static let minimumGain = 0.12
     static func options(subject:CGRect,label:String,intent:PhotographyIntent,evidence:SceneCompositionEvidence,
                         others:[CompositionContextSubject],scales:[Double],anatomy:SubjectAnatomy? = nil,
                         enclosingFrames:[CGRect] = []) -> [CompositionOption] {
@@ -20,9 +18,6 @@ enum TargetRectangleSearch {
                 && $0.confidence >= 0.8 && $0.bounds.width*$0.bounds.height >= subject.width*subject.height*0.15
                 && hypot($0.bounds.midX-subject.midX,$0.bounds.midY-subject.midY) < 0.45
         }
-        // Let the environmental planner retain enclosing frames and measured
-        // three-point groups, including mixed named objects. An incidental
-        // background chair alone is still not a companion to a pet portrait.
         guard enclosing.isEmpty, !triangle, companions.isEmpty else { return [] }
         let goal = TargetRectangleGeometry.desiredArea(label:label,intent:intent)
         let baseline = score(subject:subject,crop:SceneCompositionEvidence.full,goal:goal,evidence:evidence,scale:1)
@@ -34,8 +29,6 @@ enum TargetRectangleSearch {
         for scale in scales where scale.isFinite && scale > 1.12 && scale <= intent.maximumCropScale {
             for position in positions {
                 guard let proposed = TargetRectangleGeometry.crop(subject:subject,position:position,scale:scale) else { continue }
-                // Stay inside actually observed pixels. Near an edge, retain a
-                // measured off-center portrait rather than inventing outside scenery.
                 let crop = CGRect(x:max(0,min(1-proposed.width,proposed.minX)),y:max(0,min(1-proposed.height,proposed.minY)),
                     width:proposed.width,height:proposed.height)
                 guard TargetRectangleGeometry.contains(SceneCompositionEvidence.full,crop),

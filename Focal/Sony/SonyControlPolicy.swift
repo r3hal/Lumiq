@@ -72,8 +72,6 @@ struct SonyReconnectPolicy {
     }
 }
 
-/// Exactly one shutter command per user action. A pending capture uses
-/// awaitTakePicture; it must never resend actTakePicture after a timeout.
 @MainActor
 enum SonyCaptureWorkflow {
     typealias Call = (String, [Any], TimeInterval) async throws -> Data
@@ -112,8 +110,6 @@ enum SonyCaptureWorkflow {
             if halfPress {
                 do { _ = try await result("actHalfPressShutter"); halfPressed = true }
                 catch let error as SonyAPIError where error.code == 5 || error.code == 12 {
-                    // Optional AF preparation was explicitly refused; a single
-                    // normal capture can still work with native/manual focus.
                 }
                 if halfPressed && methods.contains("getEvent") {
                     for _ in 0..<12 {

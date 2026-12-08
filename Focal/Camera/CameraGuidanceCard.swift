@@ -3,12 +3,10 @@ import SwiftUI
 enum CameraViewportLayout {
     static func aspect(source: CameraSource, capture: PhotoAspect, sonyFullFrame: Bool, sonyAspect: Double, width: Double, height: Double) -> Double {
         if source == .sony && sonyFullFrame { return sonyAspect }
-        // Keep the visible frame identical to the selected capture crop.
         return capture.ratio
     }
 }
 
-/// Presentation is derived from measured service state, never a timed demo.
 enum CameraGuideState: Equatable {
     case off, searching, scene, recovering, detected, guiding, holding, zooming, ready
     static func resolve(enabled: Bool, reading: CompositionReading, phase: FramingPhase, message: GuidanceMessage) -> Self {
@@ -38,15 +36,6 @@ enum CameraGuideState: Equatable {
     }
 }
 
-/// Keeps the guidance card readable. The service measures at several frames
-/// per second and its wording can legitimately change between phases faster
-/// than a photographer can read it, which showed up on device as the card
-/// flashing between "Finding", "Framing" and "Aim" lines. Ordinary wording
-/// changes must persist briefly and the shown line stays up for a minimum
-/// time. Honest state changes are never delayed: guidance off, active zoom,
-/// entering READY and leaving READY are shown at once, so the card cannot
-/// claim a ready frame the camera has stopped measuring. Showing a card from
-/// hidden is immediate; hiding one needs the same short persistence.
 struct GuidancePresentationStabilizer {
     struct Presentation: Equatable {
         var state: CameraGuideState
@@ -62,7 +51,6 @@ struct GuidancePresentationStabilizer {
 
     mutating func reset() { self = Self() }
 
-    /// Returns what to display and, while a change is pending, when to ask again.
     mutating func update(_ next: Presentation, at time: TimeInterval) -> (presentation: Presentation, recheckAt: TimeInterval?) {
         guard time.isFinite else { reset(); return (next, nil) }
         guard let current = shown, time >= shownAt else { return commit(next, at: time) }
@@ -86,8 +74,6 @@ struct GuidancePresentationStabilizer {
     }
 }
 
-/// Main-thread driver for `GuidancePresentationStabilizer`. It re-evaluates a
-/// pending change once its dwell expires even if no newer reading arrives.
 @MainActor
 final class GuidanceCardPresenter: ObservableObject {
     @Published private(set) var presentation = GuidancePresentationStabilizer.Presentation(state: .off, instruction: "")

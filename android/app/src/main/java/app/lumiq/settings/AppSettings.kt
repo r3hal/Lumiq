@@ -12,7 +12,6 @@ enum class PhotoAspect(val label: String, val ratio: Double) {
 
 enum class FlashMode(val label: String) { Off("Off"), On("On"), Auto("Auto") }
 
-/** Persistent preferences, mirroring the iPhone CameraSettings defaults. */
 class AppSettings(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("camera", Context.MODE_PRIVATE)
 

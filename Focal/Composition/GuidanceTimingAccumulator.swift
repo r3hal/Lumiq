@@ -1,6 +1,5 @@
 import Foundation
 
-/// Monotonic-clock diagnostic aggregates; does not store frames or claim device benchmarks.
 struct GuidanceTimingAccumulator {
     private(set) var count = 0
     private(set) var inferenceMean = 0.0

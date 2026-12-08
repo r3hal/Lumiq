@@ -1,7 +1,5 @@
 import Foundation
 
-/// One-frame view of the existing director and the scene planner. Only the
-/// director owns the selected shot; a fresh candidate is useful for diagnostics.
 struct FramingExecutionContext {
     let selected: AutomaticShotPlan?
     let candidate: SceneCompositionPlan?
@@ -12,7 +10,6 @@ struct FramingExecutionContext {
     }
 }
 
-/// Reasons belong to the existing director, not to a second camera controller.
 enum FramingBlockReason: String {
     case aiming, cameraMotion, motionUnavailable, subjectMotion, tracking, staleFrame, telemetry, quality, missingPlan
     case manualControl, disabled, thermal, inactive, interrupted, unsafeCrop, configuration, zoomNotMoving, deadline, recoveryExpired
@@ -41,20 +38,15 @@ enum FramingBlockReason: String {
     }
 }
 
-/// Phone motion is measured by Core Motion, independently of the tracked cat.
-/// These are handheld framing gates, not a claim of blur-free shutter timing.
 struct FramingMotionMeasurement {
-    let rotation: Double // radians/second
-    let acceleration: Double // g
+    let rotation: Double
+    let acceleration: Double
     let age: TimeInterval
     var usable: Bool { [rotation,acceleration,age].allSatisfy(\.isFinite) && age >= 0 && age < 0.45 }
     var stable: Bool { usable && rotation < 0.22 && acceleration < 0.08 }
-    // Gross-motion filter, not a hold-still requirement. Alignment and actual
-    // tracked crop safety remain independent gates. Tune on physical hardware.
     var permitsFraming: Bool { usable && rotation < 0.9 && acceleration < 0.35 }
 }
 
-/// A commanded zoom is not proof the device moved. Used by the real camera poll.
 struct ZoomProgressWatchdog {
     private var startedAt: TimeInterval = 0
     private var startZoom: Double = 1

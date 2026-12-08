@@ -1,6 +1,5 @@
 import Foundation
 
-/// User-requested Sony AF only. iPhone subject-tracking autofocus is untouched.
 @MainActor
 enum SonyFocusWorkflow {
     static func trigger(call:SonySettingWorkflow.Call,supported:Set<String>,active:() -> Bool,
@@ -19,7 +18,6 @@ enum SonyFocusWorkflow {
             let state = SonyControlState.from(try SonyAPIClient.result(await call("getEvent",[false],2))); try check()
             guard !state.captureBusy else { throw SonyRemoteError(message:"Sony is busy. Wait for its current operation to finish.") }
         }
-        // Even an ambiguous half-press timeout needs a best-effort release.
         do {
             let ack = try SonyAPIClient.result(await call("actHalfPressShutter",[],3)); try check()
             guard SonySettingParser.integer(ack.first) == 0 else { throw SonyRemoteError(message:"Sony did not acknowledge the autofocus trigger.") }

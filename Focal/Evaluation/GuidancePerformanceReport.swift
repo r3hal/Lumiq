@@ -1,7 +1,6 @@
 #if DEBUG || FOCAL_EVALUATION
 import Foundation
 
-/// Opt-in export of actual live timing aggregates; no photographs or device identifiers.
 struct GuidancePerformanceReport: Codable, Sendable {
     var measuredAt = Date()
     var source: String

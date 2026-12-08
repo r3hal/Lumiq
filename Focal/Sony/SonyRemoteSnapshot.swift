@@ -1,6 +1,5 @@
 import Foundation
 
-/// One confirmed camera/mode snapshot. Event omissions never mean removal.
 struct SonyRemoteSnapshot: Equatable {
     var methods = Set<String>()
     var supported = Set<String>()
@@ -32,8 +31,6 @@ struct SonyRemoteSnapshot: Equatable {
         guard !value.choices.isEmpty else {
             return .temporarilyUnavailable("No writable values were reported for this camera, lens and mode.")
         }
-        // A failed background read is a warning beside the last confirmed value,
-        // not evidence that the camera removed a still-advertised setter.
         return .available
     }
     mutating func merge(_ setting:SonyRemoteSetting,_ value:SonyRemoteSettingState) {
@@ -53,13 +50,12 @@ struct SonyRemoteSnapshot: Equatable {
             else if api.code == 5 || api.code == 403 { writeRestrictions[setting] = .temporarilyUnavailable(api.localizedDescription) }
         }
     }
-    /// Call only after checking exposure mode; a mode change needs a new snapshot.
     mutating func applyEvent(_ values:[Any],includeMethods:Bool = true) {
         let event = SonyControlState.from(values)
         if let status = event.cameraStatus { control.cameraStatus = status }
         if let focus = event.focusStatus { control.focusStatus = focus }
         if includeMethods, let available = event.availableMethods { applyMethods(available) }
-        control.availableMethods = nil // event deltas are not a second capability cache
+        control.availableMethods = nil
         let mode = SonyEventValues.telemetry(values).mode
         if let mode { telemetry.mode = mode }
         for setting in SonyRemoteSetting.allCases {
@@ -79,8 +75,6 @@ struct SonyRemoteSnapshot: Equatable {
 
 struct SonyModeChangedDuringRead: Error {}
 
-/// The one service monitor owns background polling. All work here uses its
-/// serialized client; it never creates another timer/task or a camera session.
 @MainActor
 enum SonySnapshotWorkflow {
     static func read(previous:SonyRemoteSnapshot,diagnostics:SonyDiagnostics? = nil,call:SonySettingWorkflow.Call,active:() -> Bool) async throws -> SonyRemoteSnapshot {
@@ -107,8 +101,6 @@ enum SonySnapshotWorkflow {
         try check()
         if let firstMode, firstMode != previous.telemetry.mode {
             next.writeRestrictions = [:]
-            // Only the completed new-mode candidate loses old-mode choices.
-            // The published previous snapshot stays intact during this read.
             for setting in SonyRemoteSetting.allCases {
                 next.settings[setting]?.choices = []; next.settings[setting]?.choicesReported = false
             }
@@ -118,7 +110,6 @@ enum SonySnapshotWorkflow {
         }
         if let firstMode { next.telemetry.mode = firstMode }
         if let initialEvents { next.applyEvent(initialEvents,includeMethods:false) }
-        // ISO first: use the same verified write/read path as the working control.
         for setting in SonyRemoteSetting.allCases {
             try check()
             do {
@@ -137,8 +128,6 @@ enum SonySnapshotWorkflow {
                 diagnostics?.record("setting.read.failed",["setting":setting.rawValue,"error":error.localizedDescription,"mode":next.telemetry.mode ?? "unknown"])
             }
         }
-        // Mode and availability changes during a multi-request read invalidate
-        // the entire candidate, not the last confirmed UI snapshot.
         if methods.contains("getExposureMode") {
             let finalMode = try await request("getExposureMode").first as? String
             try check()
@@ -146,8 +135,6 @@ enum SonySnapshotWorkflow {
             if let firstMode, let finalMode, firstMode != finalMode { throw SonyModeChangedDuringRead() }
             if let finalMode { next.telemetry.mode = finalMode }
         } else if methods.contains("getEvent") {
-            // When a mode was actually observed, require the final probe to
-            // succeed before replacing its confirmed capability snapshot.
             let finalEvent:[Any]?
             if firstMode != nil { finalEvent = try await request("getEvent",[false]) }
             else { finalEvent = try? await request("getEvent",[false]) }
@@ -161,8 +148,6 @@ enum SonySnapshotWorkflow {
     }
 }
 
-/// Short non-long-poll getEvent is intentional: this client also carries user
-/// controls, so a 30-second long poll would delay shutter/ISO requests.
 struct SonyRemotePollPolicy {
     static let eventInterval:TimeInterval = 3
     static let snapshotInterval:TimeInterval = 15

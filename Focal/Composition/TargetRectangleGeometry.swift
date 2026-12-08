@@ -1,8 +1,5 @@
 import Foundation
 
-/// Coordinates are normalized in the already oriented, visible camera image.
-/// The portrait capture connection supplies the orientation; Vision's y flip
-/// and preview mirroring are handled by PreviewProjection at the boundary.
 enum ShotCompositionKind: String {
     case environmental, subjectPortrait, observedFacePortrait, objectPortrait, scenic
 }
@@ -16,7 +13,7 @@ struct ShotFramingError {
 }
 
 struct ShotImageGeometry {
-    let subject: CGRect // Oriented camera image, top-left origin, unmirrored.
+    let subject: CGRect
     let composition: CGRect
     let imageAspect: Double
     let previewAspect: Double
@@ -25,8 +22,6 @@ struct ShotImageGeometry {
 
 enum TargetRectangleGeometry {
     static let margin = 0.035
-    /// Direct normalized bounds comparisons avoid CGRect union/equality ULP
-    /// artifacts at fractional zoom. Epsilon is far below any crop margin.
     static func contains(_ outer:CGRect,_ inner:CGRect) -> Bool {
         guard AutomaticShotPlan.valid(outer), AutomaticShotPlan.valid(inner) else { return false }
         let epsilon = 1e-9
@@ -53,14 +48,11 @@ enum TargetRectangleGeometry {
     static func preferredScale(subject:CGRect,label:String,intent:PhotographyIntent) -> Double {
         guard AutomaticShotPlan.valid(subject), intent.permitsZoom else { return 1 }
         let area = Double(subject.width*subject.height)
-        // Both dimensions constrain the target; area alone could crop ears/feet.
         let fit = min(0.86/Double(subject.width),0.86/Double(subject.height))
         return max(1,min(fit,sqrt(desiredArea(label:label,intent:intent)/max(0.0001,area))))
     }
 }
 
-/// Estimates a conservative crop budget from configured output pixels. Optical
-/// stops remain separate. This does not certify optical quality or sensor detail.
 enum AutomaticZoomQualityBudget {
     static func detailLimit(existing:Double,previewShortSide:Double,photoPixels:Double) -> Double {
         guard [existing,previewShortSide,photoPixels].allSatisfy(\.isFinite), existing > 0 else { return 1 }

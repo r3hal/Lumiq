@@ -157,7 +157,6 @@ struct SettingsView: View {
         HStack { Text(title); Spacer(); Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary) }
             .padding(.horizontal, 15).frame(height: 44).foregroundStyle(.white)
     }
-    /// Read from the bundle so the footer cannot drift from the shipped build.
     private var appVersion: String {
         let info = Bundle.main.infoDictionary
         let version = info?["CFBundleShortVersionString"] as? String ?? "—"

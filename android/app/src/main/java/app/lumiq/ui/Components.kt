@@ -38,7 +38,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 
-/** Large title with a round close (or back) button. */
 @Composable
 fun SheetHeader(title: String, onClose: () -> Unit, closeGlyph: Glyph = Glyph.Close) {
     Row(
@@ -54,7 +53,6 @@ fun SheetHeader(title: String, onClose: () -> Unit, closeGlyph: Glyph = Glyph.Cl
     }
 }
 
-/** Frosted round icon button. */
 @Composable
 fun RoundGlyphButton(glyph: Glyph, label: String, onClick: () -> Unit, tint: Color = Palette.text, size: Int = 38, background: Color = Palette.glass) {
     Box(
@@ -64,13 +62,11 @@ fun RoundGlyphButton(glyph: Glyph, label: String, onClick: () -> Unit, tint: Col
     ) { GlyphIcon(glyph, tint, (size * 0.42f).dp) }
 }
 
-/** Small section label above a group of rows. */
 @Composable
 fun Eyebrow(text: String) {
     Text(text, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Palette.muted, letterSpacing = 0.1.sp)
 }
 
-/** A titled group of rows on one rounded card. */
 @Composable
 fun SettingsSection(title: String, content: @Composable ColumnScope.() -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -82,7 +78,6 @@ fun SettingsSection(title: String, content: @Composable ColumnScope.() -> Unit) 
     }
 }
 
-/** Rounded tile behind a row's icon. */
 @Composable
 fun GlyphTile(glyph: Glyph, tint: Color = Palette.accent) {
     Box(Modifier.size(32.dp).clip(RoundedCornerShape(9.dp)).background(tint.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
@@ -136,7 +131,6 @@ fun NavigationRow(title: String, value: String? = null, color: Color = Palette.t
     }
 }
 
-/** A read-only row (label and value). */
 @Composable
 fun ValueRow(title: String, value: String, glyph: Glyph? = null) {
     Row(
@@ -150,7 +144,6 @@ fun ValueRow(title: String, value: String, glyph: Glyph? = null) {
     }
 }
 
-/** Divider between rows; [indented] lines it up with the text of rows that have an icon tile. */
 @Composable
 fun RowSeparator(indented: Boolean = true) =
     HorizontalDivider(Modifier.padding(start = if (indented) 58.dp else 14.dp), color = Palette.stroke)
@@ -160,7 +153,6 @@ fun FootNote(text: String) {
     Text(text, color = Palette.muted, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(horizontal = 6.dp))
 }
 
-/** Frosted capsule used on the viewfinder. */
 @Composable
 fun Pill(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Box(
@@ -170,9 +162,6 @@ fun Pill(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     ) { content() }
 }
 
-// region Buttons
-
-/** Filled brand button. */
 @Composable
 fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, destructive: Boolean = false) {
     val fill = if (destructive) Palette.danger else Palette.accent
@@ -183,7 +172,6 @@ fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifi
     ) { Text(text, color = Color(0xFF14102E), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center) }
 }
 
-/** Quiet button on a frosted capsule. */
 @Composable
 fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Box(
@@ -192,14 +180,6 @@ fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modi
     ) { Text(text, color = Palette.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center) }
 }
 
-// endregion
-
-// region Dialog
-
-/**
- * Lumiq's own dialog: a dark rounded card drawn by the app (not the system dialog, which some
- * phones recolor with their own dark mode). Buttons stack full width, primary on top.
- */
 @Composable
 fun LumiqDialog(
     title: String,
@@ -216,7 +196,6 @@ fun LumiqDialog(
     }
 }
 
-/** The card inside [LumiqDialog]; separate so it can also be previewed without a window. */
 @Composable
 fun DialogCard(
     title: String,
@@ -238,17 +217,11 @@ fun DialogCard(
     }
 }
 
-/** Body text for dialogs. */
 @Composable
 fun DialogText(text: String, color: Color = Palette.muted) = Text(text, color = color, fontSize = 15.sp, lineHeight = 21.sp)
 
-// endregion
-
-// region Menu
-
 private val MenuShape = RoundedCornerShape(20.dp)
 
-/** Lumiq-styled dropdown menu (dark card, rounded, hairline edge). */
 @Composable
 fun LumiqMenu(expanded: Boolean, onDismiss: () -> Unit, offset: DpOffset = DpOffset(0.dp, 6.dp), content: @Composable ColumnScope.() -> Unit) {
     DropdownMenu(
@@ -258,7 +231,6 @@ fun LumiqMenu(expanded: Boolean, onDismiss: () -> Unit, offset: DpOffset = DpOff
     ) { Column(Modifier.padding(vertical = 2.dp), content = content) }
 }
 
-/** Preview of [LumiqMenu]'s card without a popup window. */
 @Composable
 fun MenuCard(content: @Composable ColumnScope.() -> Unit) {
     Column(
@@ -272,7 +244,6 @@ fun MenuHeader(text: String) {
     Text(text, color = Palette.muted, fontSize = 12.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 4.dp))
 }
 
-/** A menu row; [checked] shows an on/off state on the right, [selected] highlights a single choice. */
 @Composable
 fun MenuRow(text: String, glyph: Glyph? = null, checked: Boolean? = null, selected: Boolean = false, leading: (@Composable () -> Unit)? = null, onClick: () -> Unit) {
     Row(
@@ -300,4 +271,3 @@ fun MenuRow(text: String, glyph: Glyph? = null, checked: Boolean? = null, select
 @Composable
 fun MenuDivider() = HorizontalDivider(Modifier.padding(vertical = 4.dp), color = Palette.stroke)
 
-// endregion

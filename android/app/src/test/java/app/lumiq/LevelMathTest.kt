@@ -16,7 +16,6 @@ class LevelMathTest {
     }
 
     @Test fun sidewaysTiltIsMeasuredFromSideways() {
-        // Turned to landscape either way: the reticle turns 90° and the line shows only the small tilt.
         val right = LevelMath.tilt(92f, 0f)
         assertEquals(90f, right.base, 0f)
         assertEquals(2f, right.tilt, 1e-4f)
@@ -32,7 +31,6 @@ class LevelMathTest {
     }
 
     @Test fun doesNotFlipBackAndForthNear45Degrees() {
-        // Still counted as upright until clearly sideways (more than 55°), and stays sideways down to 35°.
         assertEquals(0f, LevelMath.tilt(50f, 0f).base, 0f)
         assertEquals(90f, LevelMath.tilt(60f, 0f).base, 0f)
         assertEquals(90f, LevelMath.tilt(40f, 90f).base, 0f)
@@ -40,7 +38,6 @@ class LevelMathTest {
     }
 
     @Test fun smoothingTakesTheShortWayRound() {
-        // From 179° to -179° is a 2° step, not a 358° spin.
         val next = LevelMath.smooth(179f, -179f, 0.5f)
         assertEquals(180f, kotlin.math.abs(next), 1e-3f)
         assertEquals(10f, LevelMath.smooth(0f, 20f, 0.5f), 1e-4f)

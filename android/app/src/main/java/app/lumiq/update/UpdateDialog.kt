@@ -20,7 +20,6 @@ import app.lumiq.ui.DialogText
 import app.lumiq.ui.LumiqDialog
 import app.lumiq.ui.Palette
 
-/** Update popup shared by the start-up check and Settings › Check for Updates. */
 @Composable
 fun UpdateDialog(updater: AppUpdater) {
     val context = LocalContext.current

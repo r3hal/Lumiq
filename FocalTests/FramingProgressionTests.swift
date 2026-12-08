@@ -140,7 +140,7 @@ final class FramingProgressionTests: XCTestCase {
     }
     func testAlreadyGoodMeasuredFrameDoesNotRequestAnotherZoom() {
         var p = FramingPlanner()
-        p.noteBlock(.quality,at:0) // A prior planning gate must not mask a later measured good frame.
+        p.noteBlock(.quality,at:0)
         p.confirmCurrentFrame(eligible:true,timestamp:0,holdDuration:0.75)
         p.confirmCurrentFrame(eligible:true,timestamp:0.5,holdDuration:0.75)
         p.confirmCurrentFrame(eligible:true,timestamp:1,holdDuration:0.75)
@@ -166,7 +166,6 @@ final class FramingProgressionTests: XCTestCase {
             let reading = CompositionReading(subjectBounds:projection.visibleRect(imageRect),subjectConfidence:1,target:.init(x:0.5,y:0.5),mirrored:mirrored)
             let cue = try XCTUnwrap(CompositionCue(reading:reading,previewAspect:0.75))
             XCTAssertEqual(cue.direction,"right")
-            // Panning right reduces sensor x; mirror changes display x only.
             let after = projection.visibleRect(imageRect.offsetBy(dx:-0.1,dy:0))
             XCTAssertLessThan(abs(after.midX-0.5),abs((reading.subjectBounds?.midX ?? 0)-0.5))
         }

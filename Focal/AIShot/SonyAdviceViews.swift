@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// "What are you shooting?" for the Sony: AI Shot recommends settings for the chosen kind of photo.
 struct ShotIntentPicker: View {
     @Binding var intent: ShotIntent
 
@@ -26,7 +25,6 @@ struct ShotIntentPicker: View {
     }
 }
 
-/// AI Shot's recommended Sony settings, with one tap to set them on the camera.
 struct SonyAdviceCard: View {
     let advice: SettingsAdvice
     @ObservedObject var sony: SonyAIShotCamera

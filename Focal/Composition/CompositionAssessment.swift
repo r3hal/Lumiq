@@ -35,8 +35,6 @@ struct IntentFramingProfile {
         case .auto: minimum = 0.035; maximum = 0.90
         }
         return .init(minimumArea:hasContext ? min(minimum,0.025) : minimum,maximumArea:maximum,
-                     // Horizontal negative space may be deliberate. A visible portrait is
-                     // not improved merely by recentering it; no gaze is inferred.
                      positionRegion:resolved == .portrait || resolved == .pet
                         ? CGRect(x:0.04,y:0.12,width:0.92,height:0.76)
                         : CGRect(x:0.16,y:0.12,width:0.68,height:0.76))
@@ -92,7 +90,7 @@ struct CompositionAssessment {
             guard let head = freshAnatomy?.face, let body = bounds, head.intersects(body), head.width > 0.015, head.height > 0.015 else {
                 result.assessmentReliable = false; return result
             }
-            bounds = head // Explicit close-up intent permits a cropped body, never an unseen head.
+            bounds = head
         }
         if let evidence, evidence.isFresh(at:timestamp) {
             result.balanceOffset = evidence.balanceOffset(in:SceneCompositionEvidence.full)

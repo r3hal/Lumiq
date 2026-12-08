@@ -59,7 +59,6 @@ actor SonyAPIClient {
                 throw SonyRemoteError(message:"Sony returned no readable result array for \(method).")
             }
             var fields = ["method":method,"id":String(id),"http":String(response.statusCode),"milliseconds":String(Int(Date().timeIntervalSince(started)*1000))]
-            // Settings/capability feedback is useful; never export photo transfer URLs.
             let safe = Set(SonyRemoteSetting.allCases.flatMap { [$0.getter,$0.available,$0.setter] } + ["getMethodTypes","getAvailableApiList","getExposureMode","getFocusMode","actHalfPressShutter","cancelHalfPressShutter"])
             if safe.contains(method), let object, let result = object["result"] ?? object["results"],
                let bytes = try? JSONSerialization.data(withJSONObject:result,options:[.sortedKeys]), let value = String(data:bytes,encoding:.utf8) { fields["feedback"] = value }
@@ -85,7 +84,6 @@ actor SonyAPIClient {
     }
 }
 
-/// Camera URLs are local and validated; redirects must not leave that address.
 final class SonyLocalSessionDelegate: NSObject, URLSessionTaskDelegate {
     func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
                     newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {

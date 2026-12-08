@@ -40,7 +40,7 @@ enum BackupProblem: String, Codable, Error, Sendable {
 }
 
 struct BackupDestination: Codable, Equatable, Sendable {
-    let id:String // Immutable owner destination, supplied by the authenticated backend.
+    let id:String
     let deviceID:String
     let label:String
     let server:URL
@@ -50,7 +50,7 @@ struct BackupEnrollment: Codable, Equatable, Sendable {
     let destinationID:String
     let deviceID:String
     let server:URL
-    let datePath:String // Capture-local calendar date, fixed before local manifest commit.
+    let datePath:String
     let sources:[BackupSource]
     static func day(_ date:Date,timeZone:TimeZone = .current) -> String {
         var calendar = Calendar(identifier:.gregorian); calendar.timeZone = timeZone
@@ -121,7 +121,7 @@ struct BackupQueue: Codable, Sendable {
     var version = 1
     var destination:BackupDestination?
     var enabled = false
-    var authorizationPaused:Bool? // Additive for queues created before this protection.
+    var authorizationPaused:Bool?
     var revision = 0
     var jobs:[BackupJob] = []
     var problem:BackupProblem?
@@ -130,7 +130,7 @@ struct BackupQueue: Codable, Sendable {
     static let maximumManifestBytes = 32*1024*1024
     static let maximumStagingBytes:Int64 = 64*1024*1024
     static let freeSpaceReserve:Int64 = 256*1024*1024
-    static let chunkBytes:Int64 = 4*1024*1024 // Bounded background file transfers.
+    static let chunkBytes:Int64 = 4*1024*1024
     func eligible(_ job:BackupJob,at now:Date) -> Bool {
         enabled && job.destinationID == destination?.id && job.deviceID == destination?.deviceID && job.server == destination?.server && [.queued,.retry,.preparing,.verifying].contains(job.state) && job.nextAttempt <= now
     }

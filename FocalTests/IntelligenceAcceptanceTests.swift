@@ -37,7 +37,7 @@ final class IntelligenceAcceptanceTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(selected.measuredImprovement,IntentCompositionSearch.minimumImprovement)
         XCTAssertTrue(plan.permitsZoom)
         XCTAssertEqual(decision(box:box,plan:plan).action,.tighterCrop)
-        XCTAssertEqual(decision(box:box).action,.none) // No evidence of a feasible improvement.
+        XCTAssertEqual(decision(box:box).action,.none)
     }
     func testWellComposedOffCenterPersonNeedsNoForcedThirds() throws {
         let box = CGRect(x:0.38,y:0.12,width:0.42,height:0.72)

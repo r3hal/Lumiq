@@ -23,7 +23,6 @@ import FoundationNetworking
     }
 }
 
-/// Exercises the production URLSession/JSON-RPC client without a Sony device.
 private final class SonyWireFixture: URLProtocol, @unchecked Sendable {
     private static let lock = NSLock()
     private static var payload = Data()
@@ -35,8 +34,6 @@ private final class SonyWireFixture: URLProtocol, @unchecked Sendable {
     static func body(of request:URLRequest) throws -> Data? {
         if let bytes = request.httpBody { return bytes }
         guard let stream = request.httpBodyStream else { return nil }
-        // Darwin URLSession can replace httpBody with httpBodyStream before
-        // handing a request to URLProtocol. Consume it once at interception.
         stream.open(); defer { stream.close() }
         var data = Data(), buffer = [UInt8](repeating:0,count:4096)
         while true {

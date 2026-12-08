@@ -23,7 +23,6 @@ struct GuidanceMessage: Equatable {
     var showsDirection: Bool { action.map { [.panLeft,.panRight,.panUp,.panDown].contains($0) } ?? false }
 }
 
-/// Measurements select a feasible action; temporal memory decides when to show it.
 struct AutomaticGuidance {
     private var memory = RecommendationMemory()
     private var detectedSince: TimeInterval?
@@ -53,8 +52,6 @@ struct AutomaticGuidance {
             return .init(kind:.framing,text:phase == .verifying ? "Checking the final framing…" : "Framing your shot…")
         }
         if let compositionPlan,compositionPlan.selected.sceneAnchor != nil,let sceneEvidence,sceneEvidence.isFresh(at:timestamp) {
-            // Current pixels decide lighting advice; do not reuse an old
-            // subject's exposure reading for this whole-scene recommendation.
             if let lighting = PhotoMeasurements.from(luma:sceneEvidence.image.pixels.map(\.luma),width:sceneEvidence.image.width,height:sceneEvidence.image.height) {
                 if lighting.highlightFraction > 0.12 { return .init(kind:.scene,text:"Lower exposure to protect the bright areas",action:.reduceExposure) }
                 if lighting.brightness < 0.12 { return .init(kind:.scene,text:"Low light: keep a wide frame and choose a brighter angle",action:.addLight) }
@@ -155,8 +152,6 @@ struct SubjectBoxSmoother {
 }
 
 struct CameraStability {
-    /// Acquisition tolerates ordinary handheld movement. The stricter hold
-    /// below is reserved for focus/readiness and a real automatic lens ramp.
     static func permitsDetection(rotation: (Double,Double,Double), acceleration: (Double,Double,Double)) -> Bool {
         let values = [rotation.0,rotation.1,rotation.2,acceleration.0,acceleration.1,acceleration.2]
         guard values.allSatisfy(\.isFinite) else { return false }

@@ -1,9 +1,6 @@
 import XCTest
 @testable import Focal
 
-/// Controlled director inputs derived from the failure sequence visible in the
-/// 15:06:58 recording. Motion values/zoom telemetry are fixtures, not measurements
-/// extracted from the video and not proof of AVFoundation hardware execution.
 final class ContinuousFramingRecoveryTests: XCTestCase {
     private let box = CGRect(x:0.4,y:0.4,width:0.2,height:0.2)
     private func shot() throws -> AutomaticShotPlan {
@@ -251,8 +248,6 @@ final class ContinuousFramingRecoveryTests: XCTestCase {
     }
 }
 
-
-/// Phase 1 regressions use production policies; no camera or shutter is simulated.
 extension ContinuousFramingRecoveryTests {
     func testReadyDwellDoesNotCreditMissingObservations() {
         var p = FramingPlanner(continuousRecovery:true)

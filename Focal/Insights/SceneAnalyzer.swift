@@ -35,8 +35,6 @@ struct SceneAnalysisResult: Sendable {
     let aspect: Double
 }
 
-/// Single-image analysis shares native detectors, selection and projection with
-/// live iPhone/Sony guidance. It cannot establish motion or tracking stability.
 actor SceneAnalyzer {
     static let shared = SceneAnalyzer()
     private let renderer = CIContext(options:[.cacheIntermediates:false,.priorityRequestLow:true])
@@ -86,10 +84,8 @@ actor SceneAnalyzer {
         let evidence = SubjectImageEvidence.sample(buffer).flatMap { SceneCompositionEvidence(image:$0,projection:projection,timestamp:0) }
         let regional = primary.flatMap { PhotoMeasurements.fromSubject(buffer:buffer,region:$0.bounds) }
         var anatomy = tracker.anatomy(for:selected?.bounds,projection:projection,at:ProcessInfo.processInfo.systemUptime)
-        anatomy?.timestamp = 0 // Still-image snapshot, not a live temporal observation.
+        anatomy?.timestamp = 0
         var aesthetics: Double?, utility: Bool?
-        // Apple's supplementary whole-image score is deliberately excluded
-        // from movement directions and from live capture-frame processing.
         if includeAesthetics, #available(iOS 18.0, *) {
             let request = VNCalculateImageAestheticsScoresRequest()
             if (try? tracker.performRequests([request],canContinue:{ !Task.isCancelled }) {

@@ -9,8 +9,6 @@ struct SonyDiscoveredCamera: Identifiable, Sendable {
     var id:String { host }
 }
 
-/// Bounded unicast discovery on the actual Wi-Fi subnet. No fixed camera IP,
-/// multicast entitlement, guessed successful connection or SDK dependency.
 enum SonyDiscovery {
     static func ipv4(_ address:UInt32) -> String {
         "\((address >> 24)&255).\((address >> 16)&255).\((address >> 8)&255).\(address&255)"

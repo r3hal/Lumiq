@@ -3,9 +3,6 @@ import CoreImage
 import UIKit
 import Vision
 
-/// Follows the AI-chosen frame between preview frames with Vision object
-/// tracking. All rectangles here are normalized, top-left origin, in the
-/// coordinates of the (upright) video buffer — not the visible viewfinder.
 final class AIShotTracker: @unchecked Sendable {
     struct Observation { let rect: CGRect; let confidence: Float; let imageAspect: Double }
 
@@ -15,21 +12,17 @@ final class AIShotTracker: @unchecked Sendable {
     private let longEdge = 720.0
     private let minimumInterval = 1.0/24.0
 
-    // Video queue + lock.
     private var busy = false
     private var lastAdmitted: TimeInterval = 0
     private var pool: [CVPixelBuffer] = []
 
-    // Tracker queue only.
     private var sequence = VNSequenceRequestHandler()
     private var request: VNTrackObjectRequest?
     private var pendingSnapshot: ((CVPixelBuffer?) -> Void)?
     private var generation = 0
 
-    /// Called on the main queue for every tracked frame.
     var onObservation: ((Observation?,Int) -> Void)?
 
-    // MARK: Video queue entry point
     func ingest(_ sample:CMSampleBuffer) {
         let now = ProcessInfo.processInfo.systemUptime
         lock.lock()
@@ -38,10 +31,8 @@ final class AIShotTracker: @unchecked Sendable {
         lock.unlock()
         guard let source = CMSampleBufferGetImageBuffer(sample),
               let small = downscale(CIImage(cvPixelBuffer:source),width:CVPixelBufferGetWidth(source),height:CVPixelBufferGetHeight(source)) else { finish(); return }
-        // The capture pool buffer is released here; only our own copy travels on.
         queue.async { self.process(small); self.finish() }
     }
-    /// A decoded external live-view frame (Sony), any thread.
     func ingest(_ image:CGImage) {
         let now = ProcessInfo.processInfo.systemUptime
         lock.lock()
@@ -60,7 +51,6 @@ final class AIShotTracker: @unchecked Sendable {
         let scale = min(1,longEdge/Double(max(w,h)))
         let width = max(1,Int(Double(w)*scale)), height = max(1,Int(Double(h)*scale))
         lock.lock()
-        // Two alternating buffers: one may still be referenced by a pending snapshot.
         pool.removeAll { CVPixelBufferGetWidth($0) != width || CVPixelBufferGetHeight($0) != height }
         var target: CVPixelBuffer?
         if pool.count < 3 {
@@ -79,7 +69,6 @@ final class AIShotTracker: @unchecked Sendable {
         return target
     }
 
-    // MARK: Tracker queue
     private func process(_ buffer:CVPixelBuffer) {
         if let snapshot = pendingSnapshot { pendingSnapshot = nil; snapshot(copy(buffer)) }
         guard let request else { return }
@@ -107,9 +96,6 @@ final class AIShotTracker: @unchecked Sendable {
         return created
     }
 
-    // MARK: Control (any thread)
-
-    /// Delivers a private copy of the next preview frame.
     func nextFrame() async -> CVPixelBuffer? {
         await withCheckedContinuation { continuation in
             queue.async {
@@ -124,9 +110,6 @@ final class AIShotTracker: @unchecked Sendable {
         }
     }
 
-    /// Starts tracking `rect` (buffer coordinates). If `reference` is given the
-    /// template is taken from that earlier frame, so camera motion while the AI
-    /// was thinking is followed instead of tracking the wrong content.
     func track(_ rect:CGRect,reference:CVPixelBuffer? = nil) -> Int {
         let clamped = rect.intersection(CGRect(x:0,y:0,width:1,height:1))
         var token = 0
@@ -150,7 +133,6 @@ final class AIShotTracker: @unchecked Sendable {
         queue.async { self.generation += 1; self.request = nil; self.pendingSnapshot?(nil); self.pendingSnapshot = nil }
     }
 
-    /// Fresh JPEG of what the viewfinder shows, ≤768 px, metadata-free.
     func jpeg(_ buffer:CVPixelBuffer,projection:PreviewProjection) -> Data? {
         CloudFrameEncoder.encode(CIImage(cvPixelBuffer:buffer),projection:projection,context:context)
     }

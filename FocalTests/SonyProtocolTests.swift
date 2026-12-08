@@ -4,7 +4,6 @@ import UIKit
 
 final class SonyProtocolTests: XCTestCase {
     private let host = "192.168.122.1"
-    // A structurally framed stream fixture; the real ImageIO test below uses an encoded image.
     private let jpeg = Data([0xff,0xd8,0xff,0xda,0,8,1,1,0,0,63,0,0x10,0x20,0xff,0xd9])
     private func packet(_ payload:Data,type:UInt8 = 1,padding:Int = 0) -> Data {
         var bytes = [UInt8](repeating:0,count:136)

@@ -1,7 +1,5 @@
 import Foundation
 
-/// Admission for optional inference, not a promise that a synchronous Vision
-/// request can finish before its deadline. Tracking does not consume this token.
 struct SubjectInferenceAdmission {
     let revision: Int
     let deadline: TimeInterval?
@@ -11,7 +9,6 @@ struct SubjectInferenceAdmission {
         return deadline.isFinite && time < deadline
     }
 }
-
 
 struct SubjectAnalysisFeatures: Equatable {
     var petDetection = true
@@ -31,8 +28,6 @@ struct SubjectSelectionConfiguration: Sendable {
     var switchDwell: TimeInterval = 1.5
 }
 
-/// Bound Vision work to two crops per pass, but revisit the other actual
-/// proposals instead of permanently analyzing only the first two regions.
 struct SubjectCropSchedule {
     private var next = 1
     mutating func reset() { next = 1 }
@@ -96,7 +91,6 @@ enum SubjectCategory: Equatable, Sendable {
 }
 
 struct SubjectCandidate: Sendable {
-    /// Native Vision coordinates: normalized, origin at bottom left.
     var bounds: CGRect
     var confidence: Double
     var category: SubjectCategory
@@ -132,8 +126,6 @@ struct SubjectCandidate: Sendable {
         guard configuration.intent.accepts(category) else { return nil }
         guard validBoundary, confidence >= configuration.minimumConfidence,
               [prominence, isolation, detail, textureDensity, classificationConfidence, textConfidence, compositionPotential].allSatisfy(\.isFinite) else { return nil }
-        // Recognized people/pets should not need a high-contrast background.
-        // A salient region needs a specific, confident name AND separation.
         if !category.semantic {
             guard category != .landscape, category != .background,
                   SubjectIdentity.name(label) != nil, classificationConfidence >= 0.25 else { return nil }
@@ -151,14 +143,10 @@ struct SubjectCandidate: Sendable {
         }
         let area = visibleArea
         let sizeQuality = min(1, area / 0.035) * max(0, min(1, (0.85 - area) / 0.25))
-        // Fur, clothing and bedding texture cannot outweigh a strong native
-        // person/pet recognition. Anonymous salient regions retain the penalty.
         let texturePenalty = category.semantic ? 0.03 : category == .nature ? 0.02 : textConfidence >= 0.65 ? 0.06 : 0.22
         let score = 0.35 * confidence + 0.12 * category.priority + 0.15 * classificationConfidence
             + 0.12 * prominence + 0.08 * isolation + 0.07 * sizeQuality
             + 0.11 * (configuration.intent == .portrait || configuration.intent == .pet ? 1 : centerPreference) - texturePenalty * textureDensity
-        // Small peripheral people should not eclipse an isolated foreground
-        // product. A central portrait keeps its normal semantic priority.
         let peripheralPenalty = configuration.intent == .auto && category.semantic && area < 0.035 ? (1 - centerPreference) * 0.12 : 0
         return max(0, min(1, score - peripheralPenalty + max(0,min(1,compositionPotential))*0.10))
     }
@@ -183,8 +171,6 @@ struct SubjectCandidate: Sendable {
     }
 }
 
-/// Acquisition and challenger hysteresis. Nil means no new selection; an
-/// existing healthy tracked subject remains retained by SubjectTracker.
 struct SubjectSelector {
     var configuration = SubjectSelectionConfiguration()
     private var pending: SubjectCandidate?
@@ -247,7 +233,6 @@ struct SubjectScene {
     var isArchitecture: Bool { confidence >= 0.65 && SubjectCategory.classified(label) == .architecture }
 }
 
-/// A small image sample, not a depth model or an aesthetic/intention oracle.
 struct SubjectImageEvidence: Sendable {
     struct Pixel: Sendable { var red: Double; var green: Double; var blue: Double
         var luma: Double { 0.2126 * red + 0.7152 * green + 0.0722 * blue }
@@ -292,7 +277,6 @@ struct SubjectImageEvidence: Sendable {
     }
 }
 
-/// Revisions reject in-flight results from before an off/on or source change.
 struct GuidanceActivation {
     struct Snapshot: Equatable { var enabled: Bool; var revision: Int; var source: CameraSource }
     private(set) var snapshot = Snapshot(enabled: false, revision: 0, source: .iPhone)

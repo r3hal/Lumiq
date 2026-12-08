@@ -58,7 +58,6 @@ func finiteClamp(_ value: Double, _ range: ClosedRange<Double>, fallback: Double
     value.isFinite ? max(range.lowerBound, min(range.upperBound, value)) : fallback
 }
 
-/// Slider gestures commit once; undo/redo works across tabs and presets.
 struct EditHistory {
     private(set) var current = EditRecipe.original
     private var undoStack = [EditRecipe]()

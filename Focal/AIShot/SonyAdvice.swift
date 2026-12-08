@@ -1,8 +1,5 @@
 import Foundation
 
-/// Connects AI Shot's settings advice to the Sony: which values the AI may pick (only those the camera
-/// reports for this lens and mode right now) and the camera value for each recommended change.
-/// Mirrors android/.../sony/SonyAdvice.kt.
 enum SonyAdvice {
     static func setting(_ a:AdviceSetting) -> SonyRemoteSetting {
         switch a {
@@ -14,8 +11,6 @@ enum SonyAdvice {
         }
     }
 
-    /// The text the AI sees for a camera value. White balance modes that need a color temperature are left
-    /// out (the AI picks modes only), and so is exposure compensation whose EV step the camera did not report.
     static func token(_ value:SonySettingValue) -> String? {
         switch value {
         case .text(let s): return s.trimmingCharacters(in:.whitespaces).isEmpty ? nil : s
@@ -30,7 +25,6 @@ enum SonyAdvice {
         return token(value)
     }
 
-    /// What the AI may change now, or nil when the app can change nothing (then no advice is asked for).
     static func context(remote:SonyRemoteSnapshot,pending:Set<SonyRemoteSetting>,intent:ShotIntent) -> SettingsContext? {
         var options: [(AdviceSetting,[String])] = []
         var current: [AdviceSetting:String] = [:]
@@ -53,7 +47,6 @@ enum SonyAdvice {
         return SettingsContext(intent:intent,mode:remote.telemetry.mode,current:current,options:options,locked:locked)
     }
 
-    /// The camera's own value for a recommended change, if it is still offered.
     static func value(remote:SonyRemoteSnapshot,change:SettingChange) -> SonySettingValue? {
         remote.settings[setting(change.setting)]?.choices.first { token($0) == change.to }
     }

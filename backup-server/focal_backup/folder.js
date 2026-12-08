@@ -1,5 +1,4 @@
 "use strict";
-// Owner browser only: no localStorage, no token in URLs, no telemetry/logging.
 window.addEventListener("load", async () => {
     const button = document.getElementById("choose");
     const status = document.getElementById("status");

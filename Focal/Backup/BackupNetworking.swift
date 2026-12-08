@@ -143,7 +143,6 @@ struct EphemeralBackupHTTP:BackupHTTPTransport {
     func send(_ request:URLRequest) async throws -> BackupHTTPResult { try await BackupDataRequest().send(request) }
 }
 
-/// Metadata only. No cookies/cache, no redirects, bounded responses and no logs.
 private final class BackupDataRequest:NSObject,URLSessionDataDelegate,@unchecked Sendable {
     private let lock = NSLock()
     private var continuation:CheckedContinuation<BackupHTTPResult,Error>?

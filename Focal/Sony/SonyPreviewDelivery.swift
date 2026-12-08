@@ -3,8 +3,6 @@ import ImageIO
 import SwiftUI
 import UIKit
 
-/// One worker and one replaceable waiting value. A slow decoder/UI never
-/// creates a FIFO of old camera frames. Closing rejects later callbacks.
 final class LatestFrameMailbox<Value> {
     private let lock = NSLock()
     private var pending: Value?
@@ -43,7 +41,6 @@ struct SonyDecodedFrame {
         if orientation == 1 {
             image = CGImageSourceCreateImageAtIndex(source, 0, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary)
         } else {
-            // Transform EXIF orientation at the source resolution, never upscale.
             image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
                 kCGImageSourceCreateThumbnailFromImageAlways: true,
                 kCGImageSourceCreateThumbnailWithTransform: true,
@@ -56,8 +53,6 @@ struct SonyDecodedFrame {
     }
 }
 
-/// Pixel delivery is deliberately not @Published: refreshing the entire
-/// SwiftUI camera hierarchy for every remote JPEG makes the stream stutter.
 @MainActor
 final class SonyPreviewFeed {
     private let surfaces = NSHashTable<UIView>.weakObjects()
@@ -83,8 +78,6 @@ struct SonyPreviewSurface: UIViewRepresentable {
 }
 
 enum SonyLiveViewSize {
-    /// Sony's version-1 response is [current, [available...]]. Keep the
-    /// actual advertised spelling and never send an invented quality value.
     static func largest(in result: [Any]) -> String? {
         let available: [String]
         if result.count >= 2, let values = result[1] as? [String] { available = values }

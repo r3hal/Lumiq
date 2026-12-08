@@ -1,7 +1,6 @@
 import Foundation
 
 struct SolarCalculator {
-    /// Approximate NOAA solar geometry, without atmospheric refraction or a weather forecast.
     static func elevation(at date: Date, latitude: Double, longitude: Double) -> Double? {
         guard latitude.isFinite, longitude.isFinite, (-90...90).contains(latitude), (-180...180).contains(longitude) else { return nil }
         var utc = Calendar(identifier: .gregorian); utc.timeZone = TimeZone(secondsFromGMT: 0)!

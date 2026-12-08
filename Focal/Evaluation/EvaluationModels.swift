@@ -18,7 +18,7 @@ struct EvaluationAnnotation: Codable, Equatable, Sendable {
     var mainSubject = ""
     var expectsNoObject = false
     var intent: PhotographyIntent = .auto
-    var petStyle: PetFramingStyle? = nil // Explicit engine input, not a reference label.
+    var petStyle: PetFramingStyle? = nil
     var expectedBounds: EvaluationRect?
     var acceptableComposition: Bool?
     var framingIssue = "Unlabeled"
@@ -26,9 +26,9 @@ struct EvaluationAnnotation: Codable, Equatable, Sendable {
     var manualSelection: EvaluationRect?
     var sequenceID: String?
     var sequenceTime: Double?
-    var automaticZoomAppropriate: Bool? = nil // Human judgment, never model input.
+    var automaticZoomAppropriate: Bool? = nil
     var intentionallyUnconventional: Bool? = nil
-    var datasetSplit: String? = nil // "calibration" or "held-out"; no tuning on held-out.
+    var datasetSplit: String? = nil
     var notes = ""
 }
 struct EvaluationSample: Codable, Identifiable, Sendable {
@@ -38,7 +38,7 @@ struct EvaluationSample: Codable, Identifiable, Sendable {
     var provenance: String
     var annotation = EvaluationAnnotation()
     var feedback: [EvaluationFeedback]? = nil
-    var imageData: Data? = nil // Self-contained export only; not the local manifest.
+    var imageData: Data? = nil
 }
 struct EvaluationOutcome: Codable, Sendable {
     var sampleID: UUID
@@ -51,9 +51,9 @@ struct EvaluationOutcome: Codable, Sendable {
     var aestheticScore: Double?
     var fitness: Double?
     var assessment: AssessmentMeasurements? = nil
-    var proposedZoomScale: Double? = nil // Static proposal only; not a real ramp.
-    var previousSelectionOverlap: Double? = nil // Consecutive images only; not tracking ground truth.
-    var pairedDecisionMilliseconds: Double? = nil // Both recommendation stages, excluding shared image analysis.
+    var proposedZoomScale: Double? = nil
+    var previousSelectionOverlap: Double? = nil
+    var pairedDecisionMilliseconds: Double? = nil
 }
 struct EvaluationRate: Codable, Sendable {
     var numerator = 0
@@ -69,7 +69,7 @@ struct EvaluationMetrics: Codable, Sendable {
     var contradictions = EvaluationRate()
     var stability = EvaluationRate()
     var autoZoomMistakes: EvaluationRate? = nil
-    var meanSelectionOverlap: Double? // Sequence diagnostic, not tracking accuracy.
+    var meanSelectionOverlap: Double?
     var meanInferenceMilliseconds: Double?
     static func calculate(samples: [EvaluationSample], outcomes: [EvaluationOutcome]) -> Self {
         var result = Self(), times = [Double](), overlaps = [Double]()
@@ -95,7 +95,6 @@ struct EvaluationMetrics: Codable, Sendable {
             if label.acceptableComposition == true { result.unnecessaryRecommendations.count(outcome.action.isAdjustment) }
             if let appropriate = label.automaticZoomAppropriate {
                 let proposes = (outcome.proposedZoomScale ?? 1) > 1.12
-                // Baselines without proposal instrumentation cannot supply this metric.
                 if ["Focal Intelligence 3.0","Focal Intelligence 4.0","Focal Intelligence 6.0"].contains(outcome.algorithm) {
                     if result.autoZoomMistakes == nil { result.autoZoomMistakes = EvaluationRate() }
                     result.autoZoomMistakes?.count(proposes && !appropriate)

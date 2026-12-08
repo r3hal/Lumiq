@@ -1,7 +1,3 @@
-// Camera-settings advice for AI Shot on a camera whose exposure the app can set (a Sony over Wi-Fi).
-// The app sends what the photographer wants to shoot and the values the camera allows right now; the AI may
-// only pick from those. Mirrors Focal/AIShot/SettingsAdvice.swift and android/.../aishot/SettingsAdvice.kt.
-// The apps check the answer again against the camera before showing it.
 
 export const INTENTS = {
   auto: "Work out what the photo is about and set the camera for that.",
@@ -16,7 +12,6 @@ export const SCENES = ["portrait", "motion", "landscape", "night", "detail", "ge
 
 const text = (v, max) => (typeof v === "string" ? v.replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, max) : null);
 
-/** The `camera` part of a request, cleaned; null when absent or unusable. */
 export function validateCamera(raw) {
   if (!raw || typeof raw !== "object") return null;
   const options = {};
@@ -46,7 +41,6 @@ export function advicePrompt(c) {
   return p;
 }
 
-/** The advice fields of a model answer, limited to the values the camera allows. */
 export function normalizeAdvice(data, c) {
   const settings = {};
   if (data.settings && typeof data.settings === "object") {
@@ -54,7 +48,6 @@ export function normalizeAdvice(data, c) {
       const raw = data.settings[key];
       if (raw === null || raw === undefined) continue;
       const value = String(raw).trim();
-      // Exact values pass; near forms ("f/4", "1/1000s", 0.33) are passed on for the app to match against the camera.
       if (values.includes(value) || /^[-+0-9a-zA-Z./" ]{1,24}$/.test(value)) settings[key] = value;
     }
   }

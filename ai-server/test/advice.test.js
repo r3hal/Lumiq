@@ -13,7 +13,7 @@ const camera = {
 test("camera context is cleaned", () => {
   const c = validateCamera(camera);
   assert.deepEqual(Object.keys(c.options), ["iso", "shutter"]);
-  assert.deepEqual(c.locked, ["aperture"]); // iso is writable, nonsense is unknown
+  assert.deepEqual(c.locked, ["aperture"]);
   assert.equal(validateCamera({ intent: "x", options: {} }), null);
   assert.equal(validateCamera({ intent: "x", options: { iso: ["100"] } }).intent, "auto");
   const prompt = advicePrompt(c);
@@ -25,7 +25,7 @@ test("advice fields come back only when a camera was sent", () => {
   const input = validateInput({ image, aspect: 1.5, zoom: 1, maxZoom: 4, zoomsByHand: true, camera });
   const answer = { box_2d: [100, 100, 900, 900], scene: "motion", settings: { shutter: "1/1000", aperture: "2.8" }, mode: "s", why: "Freeze it" };
   const r = normalize(answer, input);
-  assert.deepEqual(r.settings, { shutter: "1/1000" }); // aperture is not offered
+  assert.deepEqual(r.settings, { shutter: "1/1000" });
   assert.equal(r.mode, "S");
   assert.equal(r.scene, "motion");
   const phone = normalize(answer, validateInput({ image, aspect: 0.75 }));

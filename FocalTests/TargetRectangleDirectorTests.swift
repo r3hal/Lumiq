@@ -1,8 +1,6 @@
 import XCTest
 @testable import Focal
 
-/// Controlled pixel/geometry fixtures inspired by the references. These do not
-/// replace Vision inference on the videos or exercise a physical camera motor.
 final class TargetRectangleDirectorTests: XCTestCase {
     private func evidence(subject:CGRect,timestamp:Double = 0) throws -> SceneCompositionEvidence {
         let width = 48, height = 64
@@ -26,7 +24,7 @@ final class TargetRectangleDirectorTests: XCTestCase {
         return (scene,shot)
     }
     func testCatAboveOldVisibilityMinimumStillGetsSpecificTighterPhotograph() throws {
-        let subject = CGRect(x:0.25,y:0.25,width:0.3,height:0.5) // 15%, already above old minimum.
+        let subject = CGRect(x:0.25,y:0.25,width:0.3,height:0.5)
         let (scene,shot) = try selected(subject:subject)
         XCTAssertTrue(scene.permitsZoom); XCTAssertGreaterThan(shot.targetZoom,1.8)
         XCTAssertGreaterThan(shot.desiredBounds.width*shot.desiredBounds.height,subject.width*subject.height)

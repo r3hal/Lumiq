@@ -8,7 +8,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
 
-/** A scripted camera: queued replies per method; getAvailableApiList answers with [methods]. */
 private class ScriptedSony(var methods: List<String> = listOf("actTakePicture")) {
     val calls = mutableListOf<String>()
     val params = mutableListOf<Pair<String, List<Any?>>>()
@@ -30,7 +29,6 @@ private class ScriptedSony(var methods: List<String> = listOf("actTakePicture"))
     }
 }
 
-/** Ports of the key cases in SonyControlPolicyTests, SonyRemoteSettingsTests and SonyRemoteSnapshotTests. */
 class SonyControlTest {
     private fun fails(block: () -> Unit): Exception = try { block(); fail("expected an error"); throw IllegalStateException() } catch (e: Exception) { e }
 
@@ -126,7 +124,7 @@ class SonyControlTest {
         repeat(7) { m.reply("getAvailableIsoSpeedRate", m.ok("""["100",["100","200"]]""")) }
         m.reply("setIsoSpeedRate", m.ok("[0]"))
         fails { SonySettingWorkflow.change(SonyRemoteSetting.Iso, SonySettingValue.Text("200"), m.call, { true }, {}) }
-        assertEquals(1, m.calls.count { it == "setIsoSpeedRate" }) // Never re-sent.
+        assertEquals(1, m.calls.count { it == "setIsoSpeedRate" })
     }
 
     @Test fun valueNotOfferedByLensIsRejectedBeforeAnyWrite() {

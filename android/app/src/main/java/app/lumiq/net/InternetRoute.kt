@@ -8,12 +8,6 @@ import android.net.NetworkRequest
 import java.net.HttpURLConnection
 import java.net.URL
 
-/**
- * Internet requests (AI Shot, learning) while the phone is on a camera's DIRECT Wi-Fi.
- * That Wi-Fi has no internet but Android may still make it the default network, so requests
- * would fail as "offline". While a camera is connected, mobile data is kept up and requests
- * go over a network that actually reaches the internet.
- */
 object InternetRoute {
     private var manager: ConnectivityManager? = null
     private var callback: ConnectivityManager.NetworkCallback? = null
@@ -23,7 +17,6 @@ object InternetRoute {
         if (manager == null) manager = context.applicationContext.getSystemService(ConnectivityManager::class.java)
     }
 
-    /** Keeps mobile data available while a camera's Wi-Fi (no internet) is in use. */
     @Synchronized fun holdMobileData(hold: Boolean) {
         val cm = manager ?: return
         if (hold && callback == null) {
@@ -42,16 +35,13 @@ object InternetRoute {
         }
     }
 
-    /** True when the default network reaches the internet, or another network that does is available. */
     fun hasInternet(): Boolean = network() != null || reaches(manager?.activeNetwork)
 
-    /** Opens [url] on a network that reaches the internet. */
     fun open(url: URL): HttpURLConnection {
         val chosen = network()
         return (chosen?.openConnection(url) ?: url.openConnection()) as HttpURLConnection
     }
 
-    /** Null means the default network is fine (or nothing better exists). */
     private fun network(): Network? {
         val cm = manager ?: return null
         if (reaches(cm.activeNetwork)) return null

@@ -10,8 +10,6 @@ struct AutoTuneRecommendation: Equatable, Identifiable {
     var id: Kind { kind }
 }
 
-/// Keep advice readable without allowing retained exposure proposals to act on
-/// stale evidence. The existing application guard still checks the timestamp.
 struct AutoTunePresentation {
     private var shown: AutoTuneRecommendation?
     private var shownSince: TimeInterval = 0
@@ -23,8 +21,6 @@ struct AutoTunePresentation {
         guard time.isFinite else { reset(); return [] }
         if let lastUpdate, time < lastUpdate || time-lastUpdate > 4 { reset() }
         lastUpdate = time
-        // Same advice gets fresh measured values, while its readable dwell
-        // remains anchored to when the card was first shown.
         if let current = shown, let fresh = recommendations.first(where: { $0.kind == current.kind }) { shown = fresh }
         let next = recommendations.first
         if next?.kind == shown?.kind { candidateKind = nil; return shown.map { [$0] } ?? [] }

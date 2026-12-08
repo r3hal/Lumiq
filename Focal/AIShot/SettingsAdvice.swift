@@ -1,8 +1,5 @@
 import Foundation
 
-/// Camera-settings advice for AI Shot on a camera whose exposure the app can set (a Sony over Wi-Fi).
-/// The AI sees the view, what the photographer wants to shoot, and the values this camera, lens and mode
-/// allow right now; it may only pick from those values. Mirrors android/.../aishot/SettingsAdvice.kt.
 enum ShotIntent: String, CaseIterable, Identifiable, Sendable {
     case auto, portrait, motion, landscape, night, detail
     var id: String { rawValue }
@@ -24,15 +21,11 @@ enum AdviceSetting: String, CaseIterable, Sendable {
     var key: String { rawValue }
 }
 
-/// What the AI may choose from: the settings the app can change right now, each with its allowed values.
 struct SettingsContext: Equatable, Sendable {
     var intent: ShotIntent
-    /// The camera's exposure mode as it reports it, e.g. "Aperture" or "Program Auto".
     var mode: String?
     var current: [AdviceSetting:String]
-    /// Only settings the camera lets the app write now (in AdviceSetting order); values are exact camera tokens.
     var options: [(AdviceSetting,[String])]
-    /// Settings the camera has but does not let the app change in this mode (e.g. aperture in Program Auto).
     var locked: Set<AdviceSetting> = []
 
     func values(_ setting:AdviceSetting) -> [String]? { options.first { $0.0 == setting }?.1 }
@@ -54,7 +47,6 @@ struct SettingsAdvice: Equatable, Sendable {
     var scene: String
     var changes: [SettingChange]
     var why: String
-    /// Dial letter (M, A, S or P) when the current mode keeps a needed setting locked.
     var modeHint: String?
     var isEmpty: Bool { changes.isEmpty && modeHint == nil }
 }
@@ -63,9 +55,7 @@ enum SettingsAdviceLogic {
     static let scenes = ["portrait","motion","landscape","night","detail","general"]
     static let modes = ["M":"Manual","A":"Aperture","S":"Shutter","P":"Program Auto"]
 
-    /// Added to the AI Shot prompt when the camera's settings can be set.
     static func prompt(_ c:SettingsContext) -> String {
-        // No string literals inside interpolations: scripts/validate_structure.py audits delimiters lexically.
         let quote = "\"", comma = ", ", bar = "|"
         let mode = c.mode ?? "unknown"
         var text = "\nThis view comes from a camera in exposure mode \(quote)\(mode)\(quote). The photographer is shooting: \(c.intent.brief)\n"
@@ -92,7 +82,6 @@ enum SettingsAdviceLogic {
         return text
     }
 
-    /// The advice in a model's (or the Lumiq server's) JSON answer, checked against what the camera allows.
     static func parse(_ root:[String:Any],_ c:SettingsContext) -> SettingsAdvice? {
         let settings = root["settings"] as? [String:Any]
         var changes: [SettingChange] = []
@@ -125,7 +114,6 @@ enum SettingsAdviceLogic {
         }
     }
 
-    /// The allowed value the AI meant, or nil. Never returns anything outside `options`.
     static func match(_ setting:AdviceSetting,_ raw:Any,_ options:[String]) -> String? {
         let text: String
         if let n = raw as? NSNumber { text = n.stringValue } else if let s = raw as? String { text = s } else { return nil }
@@ -168,7 +156,6 @@ enum SettingsAdviceLogic {
         return Double(t.trimmingCharacters(in:.whitespaces).replacingOccurrences(of:"+",with:""))
     }
 
-    /// How a value is shown to the photographer.
     static func display(_ setting:AdviceSetting,_ value:String) -> String {
         switch setting {
         case .aperture: return "f/\(value)"
@@ -179,7 +166,6 @@ enum SettingsAdviceLogic {
         }
     }
 
-    /// Exposure compensation as an allowed-value token ("+0.7").
     static func evToken(_ ev:Double) -> String {
         let text = String(format:"%+.1f",ev)
         return text == "-0.0" ? "+0.0" : text

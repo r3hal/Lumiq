@@ -1,8 +1,5 @@
 import SwiftUI
 
-/// Connects AI Shot to a free external AI. Either the Lumiq AI server
-/// (Cloudflare Worker in /ai-server: Gemini → Groq → Workers AI) or a free
-/// Gemini key used directly from the phone.
 struct AIShotSettingsView: View {
     @AppStorage(AIShotConfiguration.serverKey) private var server = ""
     @AppStorage(AIShotConfiguration.tokenKey) private var token = ""

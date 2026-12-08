@@ -3,7 +3,7 @@ import Foundation
 struct PrintedTextLine {
     let text: String
     let confidence: Double
-    let bounds: CGRect // Vision origin, bottom left.
+    let bounds: CGRect
 }
 
 struct PrintedSubjectEvidence {
@@ -30,8 +30,6 @@ struct PrintedSubjectEvidence {
             return Self(name: name, confidence: confidence, namesCards: true)
         }
         let title = heading.text.trimmingCharacters(in: .whitespacesAndNewlines)
-        // A real printed title is useful even without knowing the product.
-        // Never turn arbitrary OCR into a made-up object or brand identity.
         return Self(name: "“\(title.prefix(28))” print", confidence: heading.confidence, namesCards: false)
     }
     private static func validHeading(_ text: String) -> Bool {

@@ -9,7 +9,6 @@ struct PhotoMeasurements: Codable, Equatable, Sendable {
     let highlightFraction: Double
     let detail: Double
     let backgroundEdges: Double?
-    /// Technical ranking only: exposure clipping and local contrast, not aesthetics or true optical sharpness.
     var technicalScore: Double { 100 * (0.6 * max(0, 1 - shadowFraction - highlightFraction) + 0.4 * min(1, detail / 0.12)) }
     var lightingAdvice: String? {
         if brightness < 0.18 || shadowFraction > 0.65 { return "Low light: add light and hold steady. Avoid heavy zoom." }

@@ -50,7 +50,6 @@ MESSAGES = {
     "cancelled": "Private build cancelled; owned sensitive files are being removed.",
 }
 
-# Diagnostic labels are application constants, never provider strings or configuration.
 GOOGLE_STAGES = {"metadata": "model metadata GET", "probe": "structured text POST"}
 GOOGLE_CATEGORIES = {
     "authorization": "permission", "quota": "quota", "model": "unavailable model",
@@ -137,7 +136,6 @@ class GoogleClient:
     def request(self, configuration, method, suffix="", body=None):
         stage = {("GET", ""): "metadata", ("POST", ":generateContent"): "probe"}.get((method, suffix))
         status = None
-        # Model is validated before URL construction. Credential is header-only.
         url = "https://generativelanguage.googleapis.com/v1beta/models/" + configuration.model + suffix
         request = urllib.request.Request(url, method=method,
             data=None if body is None else json.dumps(body).encode("utf-8"),
@@ -152,7 +150,6 @@ class GoogleClient:
                     raise SafeFailure("response", stage=stage, status=status)
                 return json.loads(data)
         except urllib.error.HTTPError as error:
-            # Do not read/print the provider error body (which may echo credentials).
             raise status_error(error.code, stage=stage) from None
         except (urllib.error.URLError, TimeoutError, OSError):
             raise SafeFailure("network", stage=stage, status=status) from None
@@ -165,10 +162,6 @@ def verify_model(configuration, client):
             or not isinstance(metadata.get("supportedGenerationMethods"), list)
             or "generateContent" not in metadata["supportedGenerationMethods"]):
         raise SafeFailure("model", stage="metadata", status=200)
-    # responseFormat.text.mimeType is a REST enum (APPLICATION_JSON), unlike
-    # the HTTP Content-Type header and inline JPEG MIME strings.
-    # One bounded text-only generation verifies this project's actual invocation
-    # and the same structured-output REST format as the app. No image is uploaded.
     body = {
         "contents": [{"role": "user", "parts": [{"text":
             'Capability check only. Return the JSON object {"probe":"ok"}.'}]}],
@@ -211,7 +204,6 @@ def private_output(root):
         raise SafeFailure("exists")
     parent.mkdir(exist_ok=True)
     output = parent / "private-cloud"
-    # Codemagic also auto-exports CM_EXPORT_DIR independently of YAML patterns.
     exported = os.environ.get("CM_EXPORT_DIR")
     if exported:
         export_root = Path(exported).resolve()
@@ -225,7 +217,6 @@ def private_output(root):
     try:
         yield output
     finally:
-        # Only this freshly created, fixed workspace is owned by this command.
         if output.is_symlink():
             output.unlink()
         elif output.exists() and output.resolve().parent == parent.resolve():
@@ -233,7 +224,6 @@ def private_output(root):
 
 def run_tool(arguments, root, log_path, capture=False, timeout=1500):
     try:
-        # No shell, credential arguments, inherited credential or public raw logs.
         with log_path.open("ab") as log:
             result = subprocess.run(arguments, cwd=root, env=public_environment(),
                 stdout=subprocess.PIPE if capture else log, stderr=log,
@@ -355,7 +345,6 @@ def wait_for_download(output, expected_hash, seconds=900, clock=time.monotonic, 
 def build():
     check_context(os.environ)
     configuration = Configuration.from_environment(os.environ)
-    # Refuse existing local work before generating anything or calling Google.
     if (ROOT / CONFIG).exists() or (ROOT / CONFIG).is_symlink():
         raise SafeFailure("exists")
     if (subprocess.run(["git", "check-ignore", "--quiet", "--", str(CONFIG)],
@@ -370,7 +359,6 @@ def build():
         with tempfile.TemporaryDirectory(prefix="build-", dir=output) as directory:
             with developer_configuration(ROOT, configuration):
                 ipa = archive_and_package(ROOT, configuration, Path(directory), output)
-        # The source config, archive, staging app, DerivedData and private log are gone.
         sha = digest(ipa)
         print("PRIVATE DEBUG IPA READY; no Codemagic artifact is published.", flush=True)
         print("SCP source: " + str(ipa), flush=True)
@@ -404,7 +392,6 @@ def main():
         print("ERROR: " + MESSAGES["cancelled"], file=sys.stderr)
         return 130
     except Exception:
-        # Deliberately no traceback, provider body, environment or credential repr.
         print("ERROR: Private build failed; no sensitive output is published.", file=sys.stderr)
         return 1
     return 0

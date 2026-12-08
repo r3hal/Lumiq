@@ -29,7 +29,6 @@ final class ShotCaptureSessionTests: XCTestCase {
         #if canImport(UIKit)
         let bytes = jpeg()
         #else
-        // The session retains opaque bytes; image encoding is tested on iOS.
         let bytes = Data([1,2,3])
         #endif
         return .init(data:bytes,pixelWidth:120,pixelHeight:160,observedAt:Date(timeIntervalSince1970:100))
@@ -79,7 +78,6 @@ final class ShotCaptureSessionTests: XCTestCase {
             session.observe(plan:shot,verified:true,bounds:CGRect(x:0.1,y:0.1,width:0.2,height:0.2),label:"Cat",confidence:confidence,
                 zoom:2,stable:true,timestamp:1.1,aspect:0.75)
             XCTAssertNil(session.userCapture(at:1.2,guidanceEnabled:true))
-            // Recovery must not treat stable but unverified observations as READY.
             session.observe(plan:shot,verified:false,bounds:shot.desiredBounds,label:"Cat",confidence:0.95,zoom:2,stable:true,timestamp:1.25,aspect:0.75)
             XCTAssertNil(session.userCapture(at:1.26,guidanceEnabled:true))
             session.observe(plan:shot,verified:true,bounds:shot.desiredBounds,label:"Cat",confidence:0.95,zoom:2,stable:true,timestamp:1.3,aspect:0.75)
@@ -92,7 +90,6 @@ final class ShotCaptureSessionTests: XCTestCase {
         var (session,shot) = try readySession()
         session.observe(plan:nil,verified:false,bounds:nil,label:"",confidence:0,zoom:2,stable:true,timestamp:1.1,aspect:0.75)
         XCTAssertNil(session.userCapture(at:1.2,guidanceEnabled:true))
-        // A stale verification cannot resurrect a discarded shot or its pixels.
         session.observe(plan:shot,verified:true,bounds:shot.desiredBounds,label:"Cat",confidence:1,zoom:2,stable:true,timestamp:1.3,aspect:0.75)
         XCTAssertNil(session.userCapture(at:1.4,guidanceEnabled:true))
         let next = try plan()

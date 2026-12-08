@@ -7,8 +7,6 @@ enum FramingPhase: Equatable {
     var isPreparing: Bool { self == .searching || self == .aligning || self == .settling || isAutoFraming || isRecovering }
 }
 
-/// The phone opts into continuous recovery. Legacy layout-only callers retain
-/// their hold contract; both paths use this same director and camera controller.
 struct FramingPlanner {
     let continuousRecovery: Bool
     init(continuousRecovery:Bool = false) { self.continuousRecovery = continuousRecovery }
@@ -52,7 +50,7 @@ struct FramingPlanner {
             if blockReason == .cameraMotion || blockReason == .subjectMotion { return blockReason?.instruction }
         }
         guard let blockReason else { return nil }
-        if blockReason == .aiming { return nil } // Keep geometry-based pan/tilt guidance.
+        if blockReason == .aiming { return nil }
         if recovering { return "\(blockReason.instruction). Recovering this shot…" }
         if phase == .off || [.quality,.missingPlan,.motionUnavailable,.telemetry,.staleFrame].contains(blockReason) || waitDuration >= 4 { return blockReason.instruction }
         return nil
@@ -70,12 +68,10 @@ struct FramingPlanner {
         }
         return .recovering
     }
-    /// Every ordinary interruption has a timed exit. Manual control and AI off
-    /// are the only latches; retry exhaustion returns to discovery, never OFF.
     mutating func requestRecovery(reason:FramingBlockReason,at time:TimeInterval) {
         guard continuousRecovery, time.isFinite, phase != .off else { return }
         guard reason != .manualControl && reason != .disabled else { stop(reason:reason); return }
-        guard !phase.isRecovering else { return } // Do not restart grace/backoff on each frame.
+        guard !phase.isRecovering else { return }
         shotVerified = false; currentFrameVerified = false; currentFrameContinuity.reset(); readyObservedAt = nil; completionSince = nil; lastVerification = nil
         eligibleHold = 0; lastHoldEligible = false; alignedPreparationSince = nil
         retryCount += 1; recoveryStartedAt = time; noteBlock(reason,at:time)
@@ -109,8 +105,6 @@ struct FramingPlanner {
             return .waiting
         }
         guard timestamp >= (retryAt ?? timestamp), let shotPlan else { return .waiting }
-        // Read actual zoom/geometry after cancellation. A completed motor alone
-        // cannot turn an unachieved composition into READY.
         if shotPlan.achieved(bounds:bounds,zoom:zoom,previewAspect:aspect),
            shotPlan.safeRemainingCrop(bounds:bounds,zoom:zoom,observedRegions:[],projectToTarget:false,allowTrackedMovement:true) {
             phase = .verifying; retryAt = nil; blockReason = nil; blockedSince = nil
@@ -119,12 +113,8 @@ struct FramingPlanner {
         if shotPlan.scaleForCurrentBounds(bounds) <= 1.01 {
             let error = shotPlan.error(bounds:bounds,zoom:zoom,aspect:aspect)
             if error.width > 0.08 || error.height > 0.08 || error.zoom > 0.02 {
-                // This plan needs a wider view or different proportions. Keep
-                // actual zoom and discover a new measured composition.
                 beginRediscovery(at:timestamp); return .waiting
             }
-            // Only position changed: guide aim at the achieved scale. Do not
-            // discard the composition or zoom again just to fix a pan error.
         }
         phase = .aligning; retryAt = nil; blockReason = .aiming; blockedSince = timestamp
         lastHoldTime = nil; stableSince = nil; anchor = nil
@@ -139,7 +129,7 @@ struct FramingPlanner {
               shotPlan.achieved(bounds:bounds,zoom:zoom,previewAspect:aspect),
               shotPlan.safeRemainingCrop(bounds:bounds,zoom:zoom,observedRegions:[],projectToTarget:false,allowTrackedMovement:true) else { return false }
         phase = .verifying; blockReason = nil; blockedSince = nil; completionSince = nil; lastVerification = nil
-        return true // A fresh stopped-motor/capture dwell is still required.
+        return true
     }
     @discardableResult mutating func selectShot(_ plan:AutomaticShotPlan) -> Bool {
         guard phase.isPreparing, !phase.isAutoFraming, !phase.isRecovering, !shotVerified else { return false }
@@ -188,8 +178,6 @@ struct FramingPlanner {
             return .holding
         }
         completionSince = nil
-        // Being at the motor target with wrong composition cannot become READY.
-        // The camera watchdog bounds this wait; it never reports a fake success.
         return .continuing
     }
     private mutating func rejectVerification(_ reason:FramingBlockReason,at time:TimeInterval) -> ShotProgress {
@@ -233,7 +221,6 @@ struct FramingPlanner {
         if currentFrameVerified { readyObservedAt = timestamp; finish() }
         else if wasReady { readyObservedAt = nil; phase = .searching }
     }
-    /// Preserve the selected shot for recovery, but never preserve its READY proof.
     mutating func invalidateReadiness(at time:TimeInterval) {
         let wasShot = shotVerified
         currentFrameContinuity.reset(); currentFrameVerified = false; readyObservedAt = nil
@@ -315,7 +302,6 @@ struct FramingPlanner {
         }
         phase = continuousRecovery ? .aligning : .settling
         if requiresShotPlan, startConfirmationDuration != nil, alignedPreparationSince == nil { alignedPreparationSince = timestamp }
-        // A temporary quality/tracking/light/plan gate must never finish a shot.
         if requiresShotPlan && (!allowZoom || plannedScale == nil || zoomDestination == nil) {
             stableSince = nil; anchor = nil; noteBlock(blockedBy ?? (plannedScale == nil ? .missingPlan : .quality),at:timestamp); return nil
         }
@@ -328,8 +314,6 @@ struct FramingPlanner {
         }
         if stableSince == nil { stableSince = timestamp; anchor = bounds }
         if requiresShotPlan {
-            // Subject motion inside the safe alignment envelope is not phone shake.
-            // A short ineligible sample pauses accumulated hold rather than restarting it.
             if let blockedSince, timestamp-blockedSince > 1.25 { eligibleHold = 0 }
             if lastHoldEligible { eligibleHold += elapsed }
             lastHoldEligible = true; blockReason = nil; blockedSince = nil
@@ -353,18 +337,13 @@ struct FramingPlanner {
             phase = .zooming
             return target
         }
-        // Legacy/manual layouts require a centered target unless the planner
-        // supplies a verified pre-zoom point and final destination above.
         guard alignmentTarget.distance(to:.init(x:0.5,y:0.5)) < 0.01 else { phase = .framed; return nil }
-        // Account for the off-center extent, so zoom never cuts off the selected subject.
         let fit = min(0.72 / (Double(bounds.width) + 2 * abs(dx)),
                       0.62 / (Double(bounds.height) + 2 * abs(dy)))
         let centerDistance = hypot(dx,dy/max(0.1,previewAspect))
         let positionLimit = centerDistance > 0.01 ? 0.06/centerDistance : 5
         let scaleLimit = min(5,plannedScale ?? 5)
         let desired = max(currentZoom,min(maximumZoom,currentZoom*min(scaleLimit,min(fit,positionLimit))))
-        // Above the preview pixel budget, prefer an actual lens position.
-        // A telephoto lens does not make all intermediate digital zooms optical.
         let target: Double
         if let detailZoomLimit, desired > detailZoomLimit {
             target = max(currentZoom, max(detailZoomLimit, nativeStops.filter { $0 <= desired }.max() ?? currentZoom))
@@ -399,7 +378,6 @@ struct FramingPlanner {
     }
 }
 
-/// Contextual final advice without pretending a local classifier is a cloud scene model.
 enum SubjectAdvice {
     static func text(for label: String) -> String {
         let name = label.lowercased()

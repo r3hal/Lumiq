@@ -10,7 +10,6 @@ enum EvaluationFeedbackLabel: String, Codable, CaseIterable, Identifiable, Senda
     case wrongSubject = "Wrong subject selected"
     var id: String { rawValue }
 }
-/// Explicit feedback on a user-imported, evaluated image, not a secretly captured live frame.
 struct EvaluationFeedback: Codable, Sendable {
     var id = UUID()
     var createdAt = Date()

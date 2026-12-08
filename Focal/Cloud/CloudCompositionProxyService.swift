@@ -3,8 +3,6 @@ import Foundation
 import FoundationNetworking
 #endif
 
-/// Supplied by a future authenticated account/device enrollment implementation,
-/// independently of photo-backup consent. Never a bundled shared app secret.
 struct CloudProxyCredential:Sendable {
     let accessToken:String
     let expiresAt:Date
@@ -13,9 +11,6 @@ protocol CloudProxyCredentialProviding {
     func credential() async throws -> CloudProxyCredential
 }
 
-/// Production adapter seam. No default endpoint, credentials or automatic calls.
-/// The host must implement the authenticated contract in CLOUD_COMPOSITION_PROXY.
-/// A successful response remains a proposal: CameraController matches it locally.
 actor CloudCompositionProxyService:CloudCompositionService {
     private let endpoint:URL
     private let credentials:any CloudProxyCredentialProviding
@@ -44,8 +39,6 @@ actor CloudCompositionProxyService:CloudCompositionService {
         request.setValue("application/json",forHTTPHeaderField:"Content-Type")
         request.setValue("Bearer "+credential.accessToken,forHTTPHeaderField:"Authorization")
         request.setValue(capture.requestID.uuidString.lowercased(),forHTTPHeaderField:"Idempotency-Key")
-        // Never retry an image after uncertain delivery. A new explicit scan
-        // has a new ID; server-side idempotency is mandatory across app restarts.
         attempted.append(capture.requestID); attempted = Array(attempted.suffix(128))
         let response = try await transport.send(request)
         try Task.checkCancellation()

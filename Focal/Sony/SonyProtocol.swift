@@ -6,7 +6,6 @@ struct SonyRemoteError: LocalizedError {
     var errorDescription: String? { message }
 }
 
-/// Only the manually selected local camera may supply control, stream or photo URLs.
 enum SonyEndpoint {
     static func initialHost(previous: String?) -> String {
         let saved = previous?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
@@ -69,9 +68,6 @@ struct SonyDescriptor {
     }
 }
 
-/// A bounded, incremental JPEG reader. Segment lengths skip APP/EXIF data
-/// (which can contain a thumbnail's own SOI/EOI); entropy stuffing/restarts and
-/// progressive scans are handled before accepting the outer EOI.
 struct SonyJPEGFrameScanner {
     enum Result { case incomplete, complete(Int), invalid(Int) }
     private var cursor = 2
@@ -91,7 +87,7 @@ struct SonyJPEGFrameScanner {
             guard markerIndex < bytes.count else { return .incomplete }
             let marker = bytes[markerIndex]
             if marker == 0xd9 { return .complete(markerIndex + 1) }
-            if marker == 0xd8 { return .invalid(start) } // A newer frame can recover a truncated one.
+            if marker == 0xd8 { return .invalid(start) }
             if entropy && (marker == 0 || (0xd0...0xd7).contains(marker)) {
                 cursor = markerIndex + 1; continue
             }
@@ -109,8 +105,6 @@ struct SonyJPEGFrameScanner {
     }
 }
 
-/// Scalar packets and marker-framed JPEG streams share the same decoder.
-/// Binary camera wrappers/padding are not assumed to be JPEG image bytes.
 struct SonyLiveViewParser {
     private var buffer = Data()
     private var scanner = SonyJPEGFrameScanner()
@@ -146,8 +140,6 @@ struct SonyLiveViewParser {
                     payloadRemaining = nil; packetPadding = 0
                     discard(total); metadataPackets += 1; continue
                 }
-                // JPEG itself determines its end. A packet may include wrapper
-                // bytes, alignment, or a misleading declared payload length.
                 discard(136); payloadRemaining = size; packetPadding = Int(bufferHeaderPadding)
                 continue
             }
@@ -155,7 +147,6 @@ struct SonyLiveViewParser {
             let packetStart = nextPacket(before: imageStart)
             if let packetStart { discard(packetStart); continue }
             guard let imageStart else {
-                // Preserve enough bytes for a split 12-byte packet signature or SOI.
                 if buffer.count > 11 { discard(buffer.count - 11) }
                 break
             }

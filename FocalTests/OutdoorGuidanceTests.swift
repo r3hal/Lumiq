@@ -3,7 +3,6 @@ import XCTest
 
 final class OutdoorGuidanceTests: XCTestCase {
     private func evidence(at time:Double = 0, warm:Bool = false) throws -> SceneCompositionEvidence {
-        // Varied greens/browns are pixel fixtures, not labelled forest photos.
         let pixels = (0..<48).flatMap { y in (0..<48).map { x -> SubjectImageEvidence.Pixel in
             if warm && x < 19 && y < 21 { return .init(red:0.85,green:0.40,blue:0.08) }
             let v = (x/4+y/7)%2 == 0 ? 0.15 : 0.65

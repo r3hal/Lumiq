@@ -21,7 +21,6 @@ SHA = re.compile(r"^[a-f0-9]{64}$")
 ROLES = {"photo", "original", "raw", "scan", "widePreview", "metadata"}
 MIMES = {"image/jpeg", "image/heic", "image/x-adobe-dng", "application/json"}
 
-
 async def bounded_body(request: Request, limit: int):
     result = bytearray()
     async for chunk in request.stream():
@@ -29,7 +28,6 @@ async def bounded_body(request: Request, limit: int):
             raise Problem("body_too_large", 413)
         result.extend(chunk)
     return bytes(result)
-
 
 async def object_body(request: Request):
     try:
@@ -39,7 +37,6 @@ async def object_body(request: Request):
         return value
     except (ValueError, UnicodeDecodeError):
         raise Problem("invalid_request", 400) from None
-
 
 def validate_resource(body, settings):
     required = {"resourceId", "captureId", "destinationId", "filename", "role", "mimeType", "datePath", "createdAt", "size", "sha256"}
@@ -68,7 +65,6 @@ def validate_resource(body, settings):
         raise Problem("invalid_request") from None
     return body
 
-
 def create_app(settings: Settings, *, google_http=None, drive=None, run_worker=True):
     store = Store(settings)
     authorization = OwnerGoogleAuthorization(store, google_http)
@@ -82,7 +78,6 @@ def create_app(settings: Settings, *, google_http=None, drive=None, run_worker=T
             except asyncio.CancelledError:
                 raise
             except Exception:
-                # Never log exception reprs: request URLs and tokens can be included.
                 store.set("worker_health", "error")
                 worked = False
             await asyncio.sleep(0.25 if worked else 5)
@@ -147,7 +142,6 @@ def create_app(settings: Settings, *, google_http=None, drive=None, run_worker=T
 
     @app.post("/v1/enroll")
     async def enroll(request: Request):
-        # Only a digest of IP enters the bounded abuse counter, not access logs.
         store.throttle("enroll:" + digest(request.client.host if request.client else "unknown"), 20)
         body = await object_body(request)
         code = body.get("code")
@@ -194,7 +188,6 @@ def create_app(settings: Settings, *, google_http=None, drive=None, run_worker=T
         body = await bounded_body(request, 4 * 1024**2)
         if len(body) != end - start + 1:
             raise Problem("invalid_range")
-        # Serialization + fsync + FULL SQLite commit precede acknowledging offset.
         from starlette.concurrency import run_in_threadpool
         row = await run_in_threadpool(store.append, grant["id"], resource_id, start, total, body)
         return store.response(row)
@@ -271,8 +264,6 @@ def create_app(settings: Settings, *, google_http=None, drive=None, run_worker=T
             raise Problem("picker_not_configured", 503)
         csrf = request.cookies["focal_owner_csrf"]
         store.require_owner_session(request.cookies.get("focal_owner_setup"), csrf)
-        # The short-lived access token is needed by Google's official Picker in
-        # the OWNER'S browser only. Never returned by any /v1 device endpoint.
         return {"targetFolderId": TARGET_FOLDER_ID, "apiKey": settings.google_picker_key,
                 "appId": settings.google_project_number, "accessToken": await authorization.access_token(), "csrf": csrf}
 
@@ -282,8 +273,6 @@ def create_app(settings: Settings, *, google_http=None, drive=None, run_worker=T
         body = await object_body(request)
         if body != {"folderId": TARGET_FOLDER_ID}:
             raise Problem("wrong_target_folder", 400)
-        # Picker callback data is not evidence of access. Read the fixed folder
-        # back from Drive using the stored OWNER token and inspect capabilities.
         await drive.verify_target_folder(owner_selection=True)
         with store.transaction() as db:
             db.execute("DELETE FROM owner_sessions")
@@ -297,7 +286,6 @@ def create_app(settings: Settings, *, google_http=None, drive=None, run_worker=T
         return "<h1>Owner setup</h1><p>Authorize Google and select the exact folder at /admin. Use the owner CLI to verify access before inviting a device.</p>"
 
     return app
-
 
 def app_factory():
     return create_app(Settings.from_env())

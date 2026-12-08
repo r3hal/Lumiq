@@ -1,7 +1,5 @@
 import Foundation
 
-/// Whole-scene alternatives from measured pixels/edges. These are photographic
-/// opportunities, never detections of a mushroom, fog, water or a forest trail.
 struct OutdoorCompositionPlanner {
     private(set) var plan:SceneCompositionPlan?
     private var challenger:CompositionTechnique?
@@ -44,7 +42,7 @@ struct OutdoorCompositionPlanner {
            [.contrast,.thirds].contains(chosen.technique),
            let anchor = chosen.sceneAnchor, let oldAnchor = previous.selected.sceneAnchor,
            anchor.distance(to:oldAnchor) < 0.25 {
-            chosen.target = previous.target // Do not flip thirds after a tiny pan.
+            chosen.target = previous.target
         }
         alternativeRequested = false
         var result = SceneCompositionPlan(selected:chosen,alternatives:Array(options.filter{$0.technique != chosen.technique}.prefix(4)),subjectLabel:"Scene",timestamp:time)
@@ -99,8 +97,6 @@ struct OutdoorCompositionPlanner {
                 guard abs(denominator) > 0.12 else { continue }
                 let t = ((b.start.x-a.start.x)*by-(b.start.y-a.start.y)*bx)/denominator
                 let point = UnitPoint2D(x:a.start.x+t*ax,y:a.start.y+t*ay)
-                // A crossing in a grid is not evidence of convergence. Both
-                // diagonal segments must actually approach this point.
                 guard min(a.start.distance(to:point),a.end.distance(to:point)) < 0.18,
                       min(b.start.distance(to:point),b.end.distance(to:point)) < 0.18 else { continue }
                 if (0.12...0.88).contains(point.x),(0.12...0.88).contains(point.y) { crossing = point; break }
@@ -108,7 +104,6 @@ struct OutdoorCompositionPlanner {
             if crossing != nil { break }
         }
         if let crossing { add(.leadingLines,0.75,crossing,center,"Keep the visible converging lines together") }
-        // Warm/cool separation is color evidence, not semantic foliage recognition.
         var warm = 0.0, wx = 0.0, wy = 0.0
         for y in 0..<evidence.image.height {
             for x in 0..<evidence.image.width {

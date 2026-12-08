@@ -1,7 +1,5 @@
 import Foundation
 
-/// Frozen geometry for one real camera ramp. Coordinates are the visible preview,
-/// so projection/mirroring is performed once by the existing camera pipeline.
 struct AutomaticShotPlan {
     private(set) var id = UUID().uuidString
     let subjectLabel: String
@@ -43,7 +41,6 @@ struct AutomaticShotPlan {
             width:abs(Double(bounds.width/desiredBounds.width)-1),height:abs(Double(bounds.height/desiredBounds.height)-1),
             zoom:abs(zoom/targetZoom-1))
     }
-    /// Plan a specific photograph before aiming. No camera command or still capture.
     static func propose(bounds:CGRect,label:String,confidence:Float,trackingReference:String?,composition:SceneCompositionPlan,
                         currentZoom:Double,maximumZoom:Double,detailLimit:Double,nativeStops:[Double],
                         regions:[CGRect],anatomy:SubjectAnatomy?,projection:PreviewProjection) -> Self? {
@@ -68,8 +65,6 @@ struct AutomaticShotPlan {
             imageAspect:projection.imageAspect,previewAspect:projection.previewAspect,mirrored:projection.mirrored)
         return shot
     }
-    /// Rebase only the execution origin after the user aims. Identity, intended
-    /// final bounds, score and rationale remain the same selected photograph.
     func prepared(bounds:CGRect,zoom:Double,detailLimit:Double,nativeStops:[Double],regions:[CGRect],anatomy:SubjectAnatomy?,aspect:Double,allowSmallCorrection:Bool = false) -> Self? {
         let scale = scaleForCurrentBounds(bounds)
         let final = FramingPlanner.zoomedRect(bounds,scale:scale)
@@ -121,7 +116,6 @@ struct AutomaticShotPlan {
         }
         let head = observedHead.map(tracked)
         let joints = subjectRegions.filter { $0 != observedHead }.map { tracked($0) }.map { CGPoint(x:$0.midX,y:$0.midY) }
-        // Affine tracking of actually observed features, not new pose/eye inference.
         return .init(face:head,joints:joints,timestamp:timestamp)
     }
     func trackedProtectedRegions(bounds:CGRect) -> [CGRect] {
@@ -149,11 +143,8 @@ struct AutomaticShotPlan {
         guard allowTrackedMovement || hypot(Double(bounds.midX-expected.midX),Double(bounds.midY-expected.midY)) <= 0.12 else { return false }
         let remaining = projectToTarget ? max(1,targetZoom/zoom) : 1
         guard Self.safe(bounds), Self.safe(FramingPlanner.zoomedRect(bounds,scale:remaining)) else { return false }
-        // Remember observed context through the ramp even when expensive detections pause.
         guard protectedRegions.allSatisfy({ Self.safe(FramingPlanner.zoomedRect($0,scale:desiredScale)) }),
               observedRegions.allSatisfy({ Self.valid($0) && Self.safe(FramingPlanner.zoomedRect($0,scale:remaining)) }) else { return false }
-        // Head/joint envelopes follow the tracked body's affine change. This is
-        // geometric protection, not new pose inference or proof of hidden anatomy.
         return subjectRegions.allSatisfy { region in
             let tracked = CGRect(x:bounds.minX+(region.minX-initialBounds.minX)*bounds.width/initialBounds.width,
                 y:bounds.minY+(region.minY-initialBounds.minY)*bounds.height/initialBounds.height,
@@ -176,8 +167,6 @@ struct AutomaticShotPlan {
     static func safe(_ rect:CGRect) -> Bool { valid(rect) && TargetRectangleGeometry.contains(CGRect(x:0.018,y:0.018,width:0.964,height:0.964),rect) }
 }
 
-/// Bounded rate changes for the existing AVFoundation ramp, all to one target.
-/// Device timing/easing remains hardware-dependent and must be verified on-device.
 enum AutomaticZoomRampProfile {
     static func stage(progress:Double) -> Int { progress < 0.15 ? 0 : progress < 0.72 ? 1 : 2 }
     static func rate(stage:Int,hardwareDistance:Double) -> Float {

@@ -39,7 +39,6 @@ enum ShotReadiness {
         if let light = assessment.exposure, light.highlightFraction > 0.18 || (light.brightness < 0.12 && light.shadowFraction > 0.75) { return false }
         return true
     }
-    /// Manual layout completion never grants or requires motor permission.
     static func measuredManualFrame(mode:CompositionMode,bounds:CGRect?,target:UnitPoint2D,
                                     roll:Double,aspect:Double,assessment:CompositionAssessment,
                                     stable:Bool,retaining:Bool = false) -> Bool {
@@ -70,7 +69,6 @@ enum ShotReadiness {
     }
 }
 
-/// Bounded developer diagnostics; export is explicit and contains no images.
 enum ShotFramingDiagnostics {
     #if DEBUG || FOCAL_EVALUATION
     private static let trace = FramingTraceBuffer()

@@ -17,7 +17,6 @@ private final class BackupPersistenceSpy:PhotoBackupRecording {
         return .init(destinationID:"fixture-owner",deviceID:"fixture-device",server:URL(string:"https://backup.example")!,datePath:"2026/10/17",sources:sources)
     }
     func saved(_ photo:SavedPhoto) {
-        // A queue handoff must only happen after source files and library metadata exist.
         XCTAssertTrue(FileManager.default.fileExists(atPath:directory.appendingPathComponent(photo.filename).path))
         let manifest = try? Data(contentsOf:directory.appendingPathComponent("library.json"))
         let persisted = manifest.flatMap{try? JSONDecoder().decode([SavedPhoto].self,from:$0)}

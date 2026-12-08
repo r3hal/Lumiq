@@ -1,6 +1,5 @@
 import Foundation
 
-/// Camera-queue policy. Manual framing suspends the motor, never the AI session.
 struct ManualZoomGrace {
     static let duration:TimeInterval = 3
     private(set) var active = false

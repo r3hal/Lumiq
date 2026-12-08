@@ -2,9 +2,6 @@ import Foundation
 import UIKit
 import CoreImage
 
-/// Upright video buffers already use the capture connection's 90-degree
-/// rotation. Crop to the visible preview, mirror the front preview once, render
-/// new pixels and encode a fresh JPEG with no source metadata attached.
 enum CloudFrameEncoder {
     static func encode(_ image:CIImage,projection:PreviewProjection,context:CIContext) -> Data? {
         let visible = projection.imageRect(CGRect(x:0,y:0,width:1,height:1))

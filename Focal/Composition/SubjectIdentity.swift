@@ -1,7 +1,5 @@
 import Foundation
 
-/// Names come from Vision evidence, never from a canned scene label. Reject
-/// broad classifier labels that do not identify a photographic subject.
 enum SubjectIdentity {
     private static let generic = Set(["object", "objects", "structure", "structures", "subject", "selected subject", "auto subject", "your subject", "thing", "unknown", "furniture", "room", "interior", "wall", "floor", "ceiling", "texture", "pattern", "indoor", "outdoor", "office", "living room", "bedroom", "bathroom", "corridor", "hallway", "equipment", "device", "technology", "artifact", "clothing", "building", "architecture", "landscape", "background"])
     static func name(_ identifier: String) -> String? {
@@ -22,16 +20,12 @@ enum SubjectIdentity {
         }
         let ranked = grouped.sorted { $0.value > $1.value }
         guard let best = ranked.first, best.value >= (localized ? 0.25 : 0.45) else { return nil }
-        // Moderate crop predictions require a clear competing-class margin,
-        // a known photographic noun and subsequent spatial/temporal evidence.
         if best.value < 0.45 && best.value < minimumLocalizedConfidence(for:best.key) { return nil }
         let margin = best.value >= 0.6 ? 0.08 : best.value >= 0.45 ? 0.15 : 0.06
         if ranked.count > 1, best.value - ranked[1].value < margin { return nil }
         return (best.key, best.value)
     }
     static func minimumLocalizedConfidence(for label: String) -> Double {
-        // Familiar aliases retain their existing sensitivity. Every other
-        // specific Vision label is eligible with stronger crop evidence.
         isCommonPhotographicSubject(label) ? 0.25 : 0.35
     }
     static func isCommonPhotographicSubject(_ label: String) -> Bool {
@@ -74,15 +68,12 @@ enum SubjectIdentity {
     }
 }
 
-/// Camera pan is the opposite of the subject's desired screen displacement.
-/// Both text and overlay use this single geometry, including aspect scaling.
 struct CompositionCue {
     let subject: UnitPoint2D
     let target: UnitPoint2D
     let aligned: Bool
     let direction: String
     let mirrored: Bool
-    /// Aspect-scaled screen error and the tolerance it is judged against.
     let offsetX: Double
     let offsetY: Double
     let tolerance: Double
@@ -98,10 +89,6 @@ struct CompositionCue {
         aligned = hypot(dx, dy) <= reading.alignmentTolerance
         direction = abs(dx) > abs(dy) ? (dx > 0 ? "right" : "left") : (dy > 0 ? "down" : "up")
     }
-    /// Aiming advice that says which way and roughly how far. The dominant
-    /// axis always matches `direction` (and therefore the overlay arrow); the
-    /// other axis is named only when it is a real share of the remaining error,
-    /// so a nearly horizontal correction does not read as a diagonal.
     var aimInstruction: String {
         let horizontalFirst = abs(offsetX) > abs(offsetY)
         let major = max(abs(offsetX), abs(offsetY)), minor = min(abs(offsetX), abs(offsetY))

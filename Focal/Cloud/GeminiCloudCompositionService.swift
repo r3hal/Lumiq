@@ -9,7 +9,6 @@ struct EphemeralCloudHTTPTransport: CloudHTTPTransport {
     func send(_ request:URLRequest) async throws -> CloudHTTPResponse { try await BoundedCloudRequest().run(request) }
 }
 
-/// One ephemeral, cancellable request; bounded bytes, no cookies/cache/redirects.
 private final class BoundedCloudRequest: NSObject, URLSessionDataDelegate, @unchecked Sendable {
     private let lock = NSLock()
     private var continuation: CheckedContinuation<CloudHTTPResponse,Error>?
@@ -81,8 +80,6 @@ struct GeminiCloudConfiguration: Decodable {
         guard !apiKey.isEmpty, !apiKey.hasPrefix("REPLACE_"), apiKey.count < 256, !apiKey.unicodeScalars.contains(where:{ CharacterSet.controlCharacters.contains($0) }),
               model.count <= 80, model.range(of:"^gemini-[a-z0-9.-]+$",options:.regularExpression) != nil else { throw CloudCompositionError.notConfigured }
     }
-    /// Debug-only bundled config is copied from an ignored local developer file.
-    /// Never distribute this bundle: an embedded key can be extracted.
     static func localDeveloperService(bundle:Bundle = .main) -> (any CloudCompositionService)? {
         #if DEBUG
         guard let url = bundle.url(forResource:"CloudComposition.local",withExtension:"json"),
@@ -163,7 +160,6 @@ actor GeminiCloudCompositionService: CloudCompositionService {
         Local camera evidence: \(factsText)
         If selectedSubject exists, localSubjectID must be selected, primarySubjectDescription must exactly equal its label, and subjectBoundingBox must match that visible local box. Never invent another subject. Otherwise localSubjectID and subjectBoundingBox must be null, primarySubjectDescription must be Whole scene, target must be the full-frame center (0.5,0.5), and the zoom range must include currentZoom. Whole-scene techniques are framing advice, not claimed detection of a path or line. Unsupported visual anchors must not produce movement arrows. Keep important anatomy and context inside the frame. Use the least zoom needed; the zoom range uses displayed absolute factors within the supplied device/detail limits. Suggest roll only with visible geometric evidence; otherwise rollSuggestion is null. Keep explanation brief and photographic. Do not prescribe camera control commands, READY, focus, capture, networking, tools or actions. Do not output markdown or extra keys.
         """
-        // REST TextResponseFormat uses an enum; HTTP/JPEG MIME strings remain unchanged.
         let content:[String:Any] = ["contents":[["role":"user","parts":[["text":prompt],["inlineData":["mimeType":"image/jpeg","data":capture.jpeg.base64EncodedString()]]]]],
             "generationConfig":["candidateCount":1,"maxOutputTokens":4096,"responseFormat":["text":["mimeType":"APPLICATION_JSON","schema":schema]]]]
         return try JSONSerialization.data(withJSONObject:content,options:.sortedKeys)

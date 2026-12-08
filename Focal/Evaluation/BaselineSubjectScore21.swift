@@ -1,14 +1,11 @@
 #if DEBUG || FOCAL_EVALUATION
 import Foundation
 
-// Frozen build 18 subject scoring before the semantic-texture repair.
 extension SubjectCandidate {
     func baselineScore21(configuration: SubjectSelectionConfiguration) -> Double? {
         guard configuration.intent.accepts(category) else { return nil }
         guard validBoundary, confidence >= configuration.minimumConfidence,
               [prominence, isolation, detail, textureDensity, classificationConfidence, textConfidence, compositionPotential].allSatisfy(\.isFinite) else { return nil }
-        // Recognized people/pets should not need a high-contrast background.
-        // A salient region needs a specific, confident name AND separation.
         if !category.semantic {
             guard category != .landscape, category != .background,
                   SubjectIdentity.name(label) != nil, classificationConfidence >= 0.25 else { return nil }
@@ -29,8 +26,6 @@ extension SubjectCandidate {
         let texturePenalty = category == .nature ? 0.02 : textConfidence >= 0.65 ? 0.06 : 0.22
         let score = 0.35 * confidence + 0.12 * category.priority + 0.15 * classificationConfidence
             + 0.12 * prominence + 0.08 * isolation + 0.07 * sizeQuality + 0.11 * centerPreference - texturePenalty * textureDensity
-        // Small peripheral people should not eclipse an isolated foreground
-        // product. A central portrait keeps its normal semantic priority.
         let peripheralPenalty = category.semantic && area < 0.035 ? (1 - centerPreference) * 0.12 : 0
         return max(0, min(1, score - peripheralPenalty + max(0,min(1,compositionPotential))*0.10))
     }

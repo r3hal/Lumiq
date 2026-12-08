@@ -24,8 +24,8 @@ final class SettingsAdviceTests: XCTestCase {
         XCTAssertEqual(changes[.iso],"800")
         XCTAssertEqual(changes[.shutter],"1/1000")
         XCTAssertEqual(changes[.compensation],"+0.3")
-        XCTAssertNil(changes[.aperture]) // already f/4
-        XCTAssertNil(changes[.whiteBalance]) // not offered by this camera
+        XCTAssertNil(changes[.aperture])
+        XCTAssertNil(changes[.whiteBalance])
         XCTAssertEqual(advice.scene,"motion")
         XCTAssertEqual(advice.why,"Freeze the runner")
         XCTAssertNil(advice.modeHint)

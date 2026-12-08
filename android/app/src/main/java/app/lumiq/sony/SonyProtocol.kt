@@ -8,19 +8,14 @@ import java.io.ByteArrayInputStream
 import java.net.URI
 import javax.xml.parsers.SAXParserFactory
 
-// Android port of Focal/Sony (SonyProtocol.swift). Sony Camera Remote API (ScalarWebAPI) over the
-// camera's DIRECT Wi-Fi. Pure code, shared with unit tests.
-
 open class SonyRemoteError(message: String) : Exception(message)
 
-/** Only the selected local camera may supply control, stream or photo URLs. */
 object SonyEndpoint {
     fun initialHost(previous: String?): String {
         val saved = previous?.trim().orEmpty()
         return if (validHost(saved)) saved else "192.168.122.1"
     }
 
-    /** Canonical private or link-local IPv4 (no leading zeros). */
     fun validHost(host: String): Boolean {
         val segments = host.split(".")
         if (segments.size != 4) return false
@@ -30,7 +25,6 @@ object SonyEndpoint {
         return p[0] == 10 || (p[0] == 192 && p[1] == 168) || (p[0] == 172 && p[1] in 16..31) || (p[0] == 169 && p[1] == 254)
     }
 
-    /** The URL must point at exactly [host] over http(s), without credentials. */
     fun validate(url: String, host: String): String {
         val uri = runCatching { URI(url) }.getOrNull()
         if (!validHost(host) || uri == null || uri.host != host || uri.scheme !in setOf("http", "https") || uri.rawUserInfo != null) {
@@ -48,7 +42,6 @@ data class SonyDescriptor(val model: String, val endpoint: String, val liveUrl: 
             val parsed = runCatching {
                 val factory = SAXParserFactory.newInstance().apply {
                     isNamespaceAware = true
-                    // No external entities or DTDs: the descriptor comes from the network.
                     runCatching { setFeature("http://apache.org/xml/features/disallow-doctype-decl", true) }
                     runCatching { setFeature("http://xml.org/sax/features/external-general-entities", false) }
                     runCatching { setFeature("http://xml.org/sax/features/external-parameter-entities", false) }
@@ -96,7 +89,6 @@ data class SonyDescriptor(val model: String, val endpoint: String, val liveUrl: 
     }
 }
 
-/** Growable byte buffer with cheap front discard, for the live-view stream. */
 class ByteQueue {
     private var data = ByteArray(64 * 1024)
     private var start = 0
@@ -126,10 +118,6 @@ class ByteQueue {
     }
 }
 
-/**
- * Incremental JPEG end finder. Segment lengths skip APP/EXIF data (which can hold a thumbnail with its own
- * SOI/EOI); entropy-coded data, byte stuffing, restarts and progressive scans are handled.
- */
 class SonyJpegFrameScanner {
     sealed class Result {
         object Incomplete : Result()
@@ -157,7 +145,7 @@ class SonyJpegFrameScanner {
             if (markerIndex >= count) return Result.Incomplete
             val marker = bytes[markerIndex]
             if (marker == 0xd9) return Result.Complete(markerIndex + 1)
-            if (marker == 0xd8) return Result.Invalid(start) // A newer frame can recover a truncated one.
+            if (marker == 0xd8) return Result.Invalid(start)
             if (entropy && (marker == 0 || marker in 0xd0..0xd7)) { cursor = markerIndex + 1; continue }
             if (marker == 0) return Result.Invalid(markerIndex + 1)
             if (marker == 1 || marker in 0xd0..0xd7) { cursor = markerIndex + 1; continue }
@@ -173,7 +161,6 @@ class SonyJpegFrameScanner {
     }
 }
 
-/** Sony live-view packets and plain marker-framed JPEG streams share this decoder. */
 class SonyLiveViewParser {
     private val buffer = ByteQueue()
     private val scanner = SonyJpegFrameScanner()
@@ -207,7 +194,6 @@ class SonyLiveViewParser {
                     payloadRemaining = null; packetPadding = 0
                     discard(total); metadataPackets++; continue
                 }
-                // The JPEG itself determines its end; a packet may carry wrapper bytes or a misleading length.
                 discard(136); payloadRemaining = size; packetPadding = padding
                 continue
             }
@@ -215,7 +201,7 @@ class SonyLiveViewParser {
             val packetStart = nextPacket(imageStart)
             if (packetStart != null) { discard(packetStart); continue }
             if (imageStart == null) {
-                if (buffer.size > 11) discard(buffer.size - 11) // Keep a possibly split packet signature or SOI.
+                if (buffer.size > 11) discard(buffer.size - 11)
                 break
             }
             if (imageStart > 0) { discard(imageStart); continue }
@@ -259,12 +245,7 @@ class SonyLiveViewParser {
     }
 }
 
-/** Live-view size negotiation: only a size the camera actually advertises. */
 object SonyLiveViewSize {
-    /**
-     * The live-view size to ask for: M (VGA) first. Sony cameras send L (XGA) far fewer times a second
-     * over Wi-Fi (about 3 fps instead of 15-30), and M is still plenty for the viewfinder and AI Shot.
-     */
     fun preferred(result: JSONArray): String? {
         val available = when {
             result.length() >= 2 && result.opt(1) is JSONArray -> result.getJSONArray(1)
@@ -276,7 +257,6 @@ object SonyLiveViewSize {
     }
 }
 
-/** What the Sony reports about its exposure (read-only telemetry). */
 data class SonyTelemetry(
     val mode: String? = null,
     val shutter: String? = null,
@@ -285,7 +265,6 @@ data class SonyTelemetry(
     val ev: Double? = null,
 )
 
-/** Walks Sony event/result structures: arrays of arrays of {"type": …} objects. */
 internal fun walkTyped(value: Any?, visit: (JSONObject) -> Unit) {
     when (value) {
         is JSONArray -> for (i in 0 until value.length()) walkTyped(value.opt(i), visit)

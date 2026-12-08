@@ -6,7 +6,6 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 
-/** A Sony JSON-RPC error, with a plain explanation of what the user can do. */
 class SonyAPIError(val method: String, val code: Int, val detail: String) : SonyRemoteError(describe(method, code, detail)) {
     companion object {
         private fun describe(method: String, code: Int, detail: String): String {
@@ -35,22 +34,15 @@ class SonyAPIError(val method: String, val code: Int, val detail: String) : Sony
     }
 }
 
-/** Opens connections to the camera, over the camera's Wi-Fi network when one is known. */
 fun interface SonyConnector {
     fun open(url: URL): HttpURLConnection
 }
 
-/** "result" (or "results" for getMethodTypes) of a JSON-RPC reply. */
 fun sonyResult(obj: JSONObject): JSONArray =
     obj.optJSONArray("result") ?: obj.optJSONArray("results") ?: throw SonyRemoteError("Invalid Sony API result.")
 
-/** A camera command: method, params, timeout (ms) → JSON-RPC reply. Blocking. */
 typealias SonyCall = (method: String, params: List<Any?>, timeoutMs: Int) -> JSONObject
 
-/**
- * Sony JSON-RPC client. Commands run one at a time (the camera handles one request well; a shutter
- * command must never overlap a settings read). Blocking; call from a background thread.
- */
 class SonyApiClient(private val endpoint: String, private val connector: SonyConnector) {
     private val lock = Object()
     private var nextId = 1
@@ -96,7 +88,6 @@ class SonyApiClient(private val endpoint: String, private val connector: SonyCon
         }
     }
 
-    /** Drops queued work and aborts the request in flight. */
     fun cancelPending() { generation++; active?.disconnect() }
 
     fun shutdown() { closed = true; cancelPending() }
@@ -116,10 +107,8 @@ class SonyApiClient(private val endpoint: String, private val connector: SonyCon
     }
 }
 
-/** The connection was closed or replaced; not a camera failure. */
 class SonyCancelled : RuntimeException("Cancelled")
 
-/** The camera could not be reached (Wi-Fi left, camera asleep…). */
 class SonyNetworkError(cause: IOException) : SonyRemoteError("The camera could not be reached: ${cause.message ?: cause.javaClass.simpleName}") {
     init { initCause(cause) }
 }

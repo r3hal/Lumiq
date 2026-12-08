@@ -49,7 +49,7 @@ final class CameraController: NSObject, ObservableObject {
     @Published private(set) var precisionReading: PrecisionReading?
     @Published private(set) var autoTuneRecommendations: [AutoTuneRecommendation] = []
     @Published var errorMessage: String?
-    private var interruptionMessage: String? // Main thread only.
+    private var interruptionMessage: String?
 
     let session = AVCaptureSession()
     private let queue = DispatchQueue(label: "app.focal.camera", qos: .userInitiated)
@@ -57,21 +57,21 @@ final class CameraController: NSObject, ObservableObject {
     private let videoQueue = DispatchQueue(label: "app.focal.video", qos: .userInitiated, autoreleaseFrequency: .workItem)
     private let precisionQueue = DispatchQueue(label:"app.focal.precision",qos:.utility,autoreleaseFrequency:.workItem)
     private let precisionLock = NSLock()
-    private var precisionContext = PrecisionContext() // Protected by precisionLock.
-    private var precisionScheduler = PreviewAnalysisScheduler(interval:0.35) // Video queue.
-    private var precisionExternalScheduler = PreviewAnalysisScheduler(interval:0.35) // Protected by precisionLock.
-    private var precisionVideoBuffer: CVPixelBuffer? // Video queue; held until precision finishes.
-    private var precisionExternalBuffer: CVPixelBuffer? // Precision queue.
+    private var precisionContext = PrecisionContext()
+    private var precisionScheduler = PreviewAnalysisScheduler(interval:0.35)
+    private var precisionExternalScheduler = PreviewAnalysisScheduler(interval:0.35)
+    private var precisionVideoBuffer: CVPixelBuffer?
+    private var precisionExternalBuffer: CVPixelBuffer?
     private let precisionVideoContext = CIContext(options:[.cacheIntermediates:false,.priorityRequestLow:true])
     private let precisionExternalContext = CIContext(options:[.cacheIntermediates:false,.priorityRequestLow:true])
     #if DEBUG || FOCAL_EVALUATION
-    private var guidanceDiagnostics = GuidanceDiagnostics() // Analysis queue only.
+    private var guidanceDiagnostics = GuidanceDiagnostics()
     @Published private(set) var guidancePerformance: GuidancePerformanceReport?
     #endif
-    private var previewScheduler = PreviewAnalysisScheduler() // Video queue only.
-    private var previewCadence = PreviewFrameCadence() // Video queue only.
-    private var videoAnalysisBuffer: CVPixelBuffer? // Video queue; no overwrite until Vision finishes.
-    private var lastAnalysisLevelUpdate: TimeInterval = -.infinity // Video queue only.
+    private var previewScheduler = PreviewAnalysisScheduler()
+    private var previewCadence = PreviewFrameCadence()
+    private var videoAnalysisBuffer: CVPixelBuffer?
+    private var lastAnalysisLevelUpdate: TimeInterval = -.infinity
     private let previewCopyContext = CIContext(options: [.cacheIntermediates: false, .priorityRequestLow: true])
     private var lastVideoTelemetry: TimeInterval = -.infinity
     private var configuredPreviewRate = 30
@@ -87,14 +87,14 @@ final class CameraController: NSObject, ObservableObject {
     private var lastCoach: TimeInterval = -.infinity
     private var lastScene: TimeInterval = -.infinity
     private var configured = false
-    private var manualState = ManualCameraState() // Camera queue only.
+    private var manualState = ManualCameraState()
     private var manualApplyScheduled = false
     private var selectedCameraID: String?
     private var cameraLensOptions: [CameraLensOption] = []
-    private var advicePresentation = AutoTunePresentation() // Main queue only.
-    private var currentAutoTuneRecommendations: [AutoTuneRecommendation] = [] // Main queue only.
-    private var wantsToRun = false // Camera queue only.
-    private var engine = CompositionEngine() // Analysis queue only.
+    private var advicePresentation = AutoTunePresentation()
+    private var currentAutoTuneRecommendations: [AutoTuneRecommendation] = []
+    private var wantsToRun = false
+    private var engine = CompositionEngine()
     private var mode: CompositionMode = .automatic
     private var compositionPlanning = true
     private var photographyIntent: PhotographyIntent = .auto
@@ -107,22 +107,19 @@ final class CameraController: NSObject, ObservableObject {
     private let guidanceLock = NSLock()
     private var activation = GuidanceActivation()
     private let resultGate = GuidanceResultGate()
-    private var requestedPreviewAspect = 0.75 // Protected by guidanceLock.
-    private var activeAnalysisTicket: GuidanceResultGate.Ticket? // Analysis queue only.
-    private var activeAnalysisSnapshot: GuidanceActivation.Snapshot? // Analysis queue only.
-    private var analysisSubjectReference: String? // Analysis queue only.
+    private var requestedPreviewAspect = 0.75
+    private var activeAnalysisTicket: GuidanceResultGate.Ticket?
+    private var activeAnalysisSnapshot: GuidanceActivation.Snapshot?
+    private var analysisSubjectReference: String?
     private var readySceneContinuity = ReadySceneContinuity()
     private let cloudScanGate = CloudScanRequestGate()
     private var pendingCloudCapture: (ticket:CloudScanTicket,completion:(Result<CloudScanCapture,Error>) -> Void)?
-    private var cloudCompositionLock: CloudCompositionLock? // Analysis queue only.
+    private var cloudCompositionLock: CloudCompositionLock?
     private var latestCloudEvidence: CloudLocalEvidence?
     private var cloudRecovering = false
     @Published private(set) var cloudCompositionStatus = "Local composition guidance"
-    // AI Shot (Framed-style one-tap shot). Video queue reads, any thread writes.
     private let aiShotLock = NSLock()
     private var aiShotFrameHandler: ((CMSampleBuffer) -> Void)?
-    /// Receives every iPhone preview frame on the video queue, independent of
-    /// the classic live guidance. The handler must return quickly.
     func setAIShotFrameHandler(_ handler: ((CMSampleBuffer) -> Void)?) {
         aiShotLock.lock(); aiShotFrameHandler = handler; aiShotLock.unlock()
     }
@@ -142,33 +139,33 @@ final class CameraController: NSObject, ObservableObject {
     private var latestBoundsZoom: Double = 1
     private var lastTelemetry: TimeInterval = 0
     private let externalLock = NSLock()
-    private var externalScheduler = PreviewAnalysisScheduler() // Protected by externalLock.
-    private var externalAnalysisBuffer: CVPixelBuffer? // Analysis queue only.
+    private var externalScheduler = PreviewAnalysisScheduler()
+    private var externalAnalysisBuffer: CVPixelBuffer?
     private var analysisZoom: Double = 1
     private var automaticZoomLimit: Double = 1
     private var detailZoomLimit: Double = 1
     private var nativeZoomStops: [Double] = [1]
-    private var previewPixelWidth: Double = 1080 // Camera queue only.
-    private var zoomGeneration = 0 // Camera queue only.
-    private var autoZoomPreference = true // Camera queue; preserves explicit opt-out.
-    private var automaticZoomBlocked = false // Camera queue; temporary motor override, not AI OFF.
+    private var previewPixelWidth: Double = 1080
+    private var zoomGeneration = 0
+    private var autoZoomPreference = true
+    private var automaticZoomBlocked = false
     private var manualZoomGrace = ManualZoomGrace()
-    private var analysisManualZoomUntil:TimeInterval = 0 // Analysis queue.
-    private var automaticShotArmed = true // Analysis queue; explicit AI OFF ends guidance.
-    private var rampStartZoom = 1.0 // Camera queue, hardware units.
+    private var analysisManualZoomUntil:TimeInterval = 0
+    private var automaticShotArmed = true
+    private var rampStartZoom = 1.0
     private var rampTargetZoom = 1.0
-    private var rampPaused = false // Temporary recovery keeps the same shot and target.
+    private var rampPaused = false
     private var zoomWatchdog = ZoomProgressWatchdog()
-    private var rampHolding = false // Camera queue; no restart once desired geometry is reached.
+    private var rampHolding = false
     private var rampStage = -1
     private var lastRampVerification: TimeInterval = 0
     private let zoomObservationLock = NSLock()
     private var observedPhoneZoom = CameraZoomObservation(hardwareFactor:1,multiplier:1,ramping:false,timestamp:0)
-    private var directorTrace = FramingTransitionTrace() // Analysis queue.
-    private var rampShotID: String? // Camera queue.
-    private var rampObservedTarget = false // Camera queue.
-    private var lastMotorTraceTime: TimeInterval = -.infinity // Camera queue.
-    private var analysisZoomGeneration = 0 // Analysis queue only.
+    private var directorTrace = FramingTransitionTrace()
+    private var rampShotID: String?
+    private var rampObservedTarget = false
+    private var lastMotorTraceTime: TimeInterval = -.infinity
+    private var analysisZoomGeneration = 0
     private var lastAnalysis: TimeInterval = 0
     private let tracker = SubjectTracker()
     private let imageContext = CIContext(options: [.cacheIntermediates: false])
@@ -180,21 +177,21 @@ final class CameraController: NSObject, ObservableObject {
     private var manualTargetLock: UnitPoint2D?
     private var analysisPaused = false
     private var interfacePaused = false
-    private var manualInferenceResumeAfter: TimeInterval = 0 // Analysis queue only.
+    private var manualInferenceResumeAfter: TimeInterval = 0
     private var ignoreFramesUntil: TimeInterval = 0
-    private var subjectAutofocus = SubjectAutofocus() // Existing analysis queue.
+    private var subjectAutofocus = SubjectAutofocus()
     private let autofocusRequests = AutofocusRequestGate()
-    private weak var autofocusPreviewLayer: AVCaptureVideoPreviewLayer? // Main thread only.
-    private var trackingFocusIdentity: String? // Camera queue below.
+    private weak var autofocusPreviewLayer: AVCaptureVideoPreviewLayer?
+    private var trackingFocusIdentity: String?
     private var lastTrackingFocusEvidence: TimeInterval = -.infinity
     private var trackingFocusWatchdogRunning = false
     private var trackingFocusWatchdogRevision = 0
     private var trackingFocusRetryAfter: TimeInterval = 0
     private var pendingTrackingFocusRestore = false
-    private var trackingFocusPaused = false // Camera queue; sheets must not configure focus.
-    private var zoomMultiplier: CGFloat = 1 // Capture zoom that corresponds to the wide lens's 1×.
-    private var shotCapture = ShotCaptureSession() // Analysis queue.
-    private var pendingFramingCapture: FramedCapture? // Camera queue, frozen on shutter press.
+    private var trackingFocusPaused = false
+    private var zoomMultiplier: CGFloat = 1
+    private var shotCapture = ShotCaptureSession()
+    private var pendingFramingCapture: FramedCapture?
     private var captureCompletion: ((Result<CameraCapture, Error>) -> Void)?
     private var pendingProcessed: Data?
     private var pendingRAW: Data?
@@ -207,8 +204,6 @@ final class CameraController: NSObject, ObservableObject {
 
     override init() {
         super.init()
-        // Support can change after commit/start or when AVFoundation changes
-        // the active format. Never leave the UI with the pre-commit snapshot.
         photoSupportObservation = output.observe(\.isAppleProRAWSupported, options: [.new]) { [weak self] _, _ in
             self?.schedulePhotoCapabilityRefresh()
         }
@@ -218,9 +213,6 @@ final class CameraController: NSObject, ObservableObject {
         ) { [weak self] notification in
             self?.handleSessionInterruption()
             self?.isRunning = false
-            // Backgrounding, calls and Siri resume on their own; only explain
-            // interruptions the photographer can act on, and clear that
-            // explanation when the camera comes back.
             let raw = notification.userInfo?[AVCaptureSessionInterruptionReasonKey] as? Int
             if let message = CameraInterruptionPolicy.message(for: raw.flatMap(AVCaptureSession.InterruptionReason.init(rawValue:))) {
                 self?.interruptionMessage = message
@@ -358,8 +350,6 @@ final class CameraController: NSObject, ObservableObject {
         return activation.snapshot
     }
 
-    /// Invalidate before enqueueing configuration so in-flight work cannot publish
-    /// over a newer user decision. This preserves the enabled AI Guide session.
     @discardableResult private func invalidateGuidanceResults(source:CameraSource? = nil,clearCloud:Bool = false) -> GuidanceActivation.Snapshot {
         guidanceLock.lock(); let snapshot = activation.set(activation.snapshot.enabled,source:source); guidanceLock.unlock()
         resultGate.invalidate(at:ProcessInfo.processInfo.systemUptime); autofocusRequests.invalidate(); cloudScanGate.invalidate()
@@ -442,8 +432,6 @@ final class CameraController: NSObject, ObservableObject {
                 self.framing.invalidateReadiness(at:ProcessInfo.processInfo.systemUptime)
                 self.resetSubjectAutofocus()
                 if !paused {
-                    // Preserve a valid shot or pending recovery across sheets.
-                    // A manual override remains latched across this transition.
                     if self.framing.phase == .off && self.automaticShotArmed { self.resetAnalysis() }
                 }
             }
@@ -470,7 +458,6 @@ final class CameraController: NSObject, ObservableObject {
         }
     }
 
-    /// Admission control drops frames while the shared Vision queue is busy.
     func analyzeExternalFrame(_ image: CGImage) {
         analyzeExternalPrecision(image)
         let snapshot = guidanceSnapshot()
@@ -640,7 +627,6 @@ final class CameraController: NSObject, ObservableObject {
     }
 
     func cancelAutoFraming() {
-        // Cancelling a motor command is not an AI OFF action.
         queue.async { self.cancelZoomRamp(manualOverride:true) }
     }
 
@@ -685,7 +671,7 @@ final class CameraController: NSObject, ObservableObject {
                 try device.lockForConfiguration()
                 device.cancelVideoZoomRamp()
                 device.unlockForConfiguration()
-            } catch { /* Preserve current zoom if the camera is being interrupted. */ }
+            } catch { }
         }
         if let device {
             let actual = Double(device.videoZoomFactor / zoomMultiplier)
@@ -714,15 +700,12 @@ final class CameraController: NSObject, ObservableObject {
                   self.guidanceSnapshot().enabled else { return }
             self.automaticZoomBlocked = !self.autoZoomPreference
             self.analysisQueue.async {
-                // Fresh evidence and a new safe plan are required after the grace.
                 self.analysisManualZoomUntil = 0
                 if !self.framing.currentFrameVerified && !self.framing.shotVerified { self.replanAfterManualFraming() }
             }
             ShotFramingDiagnostics.log("MANUAL_ZOOM_GRACE_ENDED","revision=\(revision) AI guidance continued")
         }
     }
-    /// Analysis queue. Retain tracker identity/AF; discard only obsolete crop and
-    /// verification geometry. A subject outside the new FOV is rediscovered.
     private func replanAfterManualFraming() {
         cloudCompositionLock?.preserveManualZoom()
         shotCapture.cancel(); scenePlanner.reset(); directZoomPlan = nil; readySceneContinuity.reset()
@@ -818,7 +801,7 @@ final class CameraController: NSObject, ObservableObject {
         queue.async {
             self.autofocusRequests.invalidate()
             self.cancelZoomRamp(manualOverride:true)
-            self.beginAutomaticShot() // Selecting a subject explicitly initiates a new AI shot.
+            self.beginAutomaticShot()
             self.analysisQueue.async {
                 self.subjectAutofocus.reset()
                 self.ignoreFramesUntil = 0
@@ -920,8 +903,6 @@ final class CameraController: NSObject, ObservableObject {
                 if continuous && (!self.guidanceSnapshot().enabled || self.guidanceSnapshot().source != .iPhone || device.isAdjustingFocus) { return }
                 if self.manualState.permitsFocus(automatic:continuous), device.isFocusPointOfInterestSupported {
                     device.focusPointOfInterest = point
-                    // Tap selects the focus location, not a permanently locked
-                    // lens distance. Continue refocusing as the camera moves.
                     let focusMode: AVCaptureDevice.FocusMode = device.isFocusModeSupported(.continuousAutoFocus) ? .continuousAutoFocus : .autoFocus
                     if device.isFocusModeSupported(focusMode) { device.focusMode = focusMode }
                 }
@@ -931,7 +912,7 @@ final class CameraController: NSObject, ObservableObject {
                         device.exposureMode = .continuousAutoExposure
                     }
                 }
-            } catch { /* Focus is best-effort; capture remains available. */ }
+            } catch { }
         }
     }
 
@@ -942,7 +923,6 @@ final class CameraController: NSObject, ObservableObject {
         }
         isCapturing = true
         analysisQueue.async {
-            // Recheck authoritative state: the published UI phase can lag this queue.
             guard !self.framing.phase.isAutoFraming else {
                 DispatchQueue.main.async {
                     self.isCapturing = false
@@ -1023,7 +1003,6 @@ final class CameraController: NSObject, ObservableObject {
             settings = AVCapturePhotoSettings(rawPixelFormatType: rawFormat.pixelFormat, processedFormat: format)
         } else { settings = AVCapturePhotoSettings(format: format) }
         settings.maxPhotoDimensions = output.maxPhotoDimensions
-        // Bayer RAW bypasses computational processing; ProRAW supports quality processing.
         settings.photoQualityPrioritization = selection.isBayerRAW ? .speed : .quality
         let flash = AVCaptureDevice.FlashMode(rawValue: options.flash.rawValue) ?? .off
         settings.flashMode = output.supportedFlashModes.contains(flash) ? flash : .off
@@ -1033,7 +1012,6 @@ final class CameraController: NSObject, ObservableObject {
         return settings
     }
 
-    /// Called only on the camera queue after session configuration is committed.
     private func readPhotoCapabilities() -> PhotoCaptureCapabilities {
         if output.isAppleProRAWSupported {
             if !output.isAppleProRAWEnabled { output.isAppleProRAWEnabled = true }
@@ -1085,8 +1063,6 @@ final class CameraController: NSObject, ObservableObject {
     }
 
     private func configurePhotoPreview(_ camera: AVCaptureDevice) throws {
-        // Establish genuine still-photo support before the preview optimizer
-        // changes activeFormat (which switches the preset to inputPriority).
         let photoConfiguration = readPhotoCapabilities()
         session.beginConfiguration()
         do {
@@ -1098,9 +1074,6 @@ final class CameraController: NSObject, ObservableObject {
             throw error
         }
         guard !readPhotoCapabilities().preservesRAW(of:photoConfiguration) else { return }
-        // A faster preview is not allowed to disable RAW/ProRAW. Let the photo
-        // preset negotiate its supported sensor format, retaining real video
-        // frames for the existing preview/analysis pipeline.
         session.beginConfiguration()
         if output.isAppleProRAWEnabled { output.isAppleProRAWEnabled = false }
         session.sessionPreset = .photo
@@ -1132,7 +1105,6 @@ final class CameraController: NSObject, ObservableObject {
                     DispatchQueue.main.async { self.photoResolution = String(format: "%.0f MP", megapixels) }
                 }
                 videoOutput.alwaysDiscardsLateVideoFrames = true
-                // Native YUV avoids converting every full-size frame to a large RGB buffer.
                 let pixelFormat: OSType = videoOutput.availableVideoPixelFormatTypes.contains(kCVPixelFormatType_420YpCbCr8BiPlanarFullRange)
                     ? kCVPixelFormatType_420YpCbCr8BiPlanarFullRange : kCVPixelFormatType_32BGRA
                 videoOutput.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: pixelFormat]
@@ -1163,8 +1135,6 @@ final class CameraController: NSObject, ObservableObject {
                 let available = Array(Set(stops.filter { $0 >= lower && $0 <= upper })).sorted()
                 let opticalLimit = camera.virtualDeviceSwitchOverVideoZoomFactors.map { $0.doubleValue / Double(self.zoomMultiplier) }.max() ?? 1
                 let dimensions = CMVideoFormatDescriptionGetDimensions(camera.activeFormat.formatDescription)
-                // Permit a modest crop while retaining enough pixels for the phone's display.
-                // Native telephoto stops remain available beyond that preview pixel budget.
                 let previewBudget = min(3, Double(min(dimensions.width, dimensions.height)) / self.previewPixelWidth)
                 let existingDetail = max(1,max(previewBudget,Double(camera.activeFormat.videoZoomFactorUpscaleThreshold/self.zoomMultiplier)))
                 let photoPixels = Double(self.output.maxPhotoDimensions.width)*Double(self.output.maxPhotoDimensions.height)
@@ -1199,13 +1169,9 @@ final class CameraController: NSObject, ObservableObject {
                 }
                 publishControls()
             }
-            // Enable the negotiated RAW pipeline before startRunning; the
-            // compatibility fallback may have disabled ProRAW during setup.
             _ = readPhotoCapabilities()
             if !session.isRunning {
                 session.startRunning()
-                // A new session after capture review needs a fresh scan. An
-                // already-running session retains manual zoom/cancel intent.
                 self.analysisQueue.async { self.resetAnalysis() }
             }
             let capabilities = refreshPhotoCapabilities()
@@ -1279,7 +1245,7 @@ final class CameraController: NSObject, ObservableObject {
             self.manualState.focus = position
             self.autofocusRequests.setManualFocus(position != nil)
             self.autofocusRequests.invalidate()
-            self.restoreNormalSubjectFocus() // Manual focus is already authoritative.
+            self.restoreNormalSubjectFocus()
             self.analysisQueue.async { self.resetSubjectAutofocus() }
             self.scheduleManualControls()
         }
@@ -1302,8 +1268,6 @@ final class CameraController: NSObject, ObservableObject {
                 self.selectedCameraID = previous; self.discardConfiguration(); self.configureAndStart()
                 DispatchQueue.main.async { self.errorMessage = "Lens could not start. The previous camera was restored." }
             }
-            // An explicit lens choice has the same priority as manual pinch.
-            // Keep guidance running, but do not immediately override that zoom.
             self.analysisQueue.async {
                 self.tracker.reset(); self.latestNativeBounds = nil; self.resetSubjectAutofocus()
                 self.replanAfterManualFraming(); self.ignoreFramesUntil = 0
@@ -1506,8 +1470,6 @@ final class CameraController: NSObject, ObservableObject {
     }
 
     private func configurePreviewFormat(_ camera: AVCaptureDevice) throws {
-        // A low-resolution or 16:9 stream enlarged into a 3:4 view looks soft/cropped.
-        // Prefer a full 4:3 sensor preview with at least 1080 pixels on its short edge.
         let candidates = camera.formats.filter { format in
             let size = CMVideoFormatDescriptionGetDimensions(format.formatDescription)
             return size.width >= 1920 && size.height >= 1080 && size.width <= 4096
@@ -1554,7 +1516,7 @@ final class CameraController: NSObject, ObservableObject {
             ShotFramingDiagnostics.log("ZOOM_REQUEST","shot=\(shotID) displayedTarget=\(target) generation=\(generation) activeGeneration=\(self.zoomGeneration) blocked=\(self.automaticZoomBlocked) enabled=\(self.guidanceSnapshot().enabled)")
             guard generation == self.zoomGeneration else {
                 ShotFramingDiagnostics.log("ZOOM_REJECTED","reason=obsolete_generation shot=\(shotID)")
-                return // Its cancellation already owns recovery; do not disturb a newer attempt.
+                return
             }
             guard !self.automaticZoomBlocked,
                   self.guidanceSnapshot().enabled, self.guidanceSnapshot().source == .iPhone else {
@@ -1666,7 +1628,6 @@ final class CameraController: NSObject, ObservableObject {
             ShotFramingDiagnostics.log("MOTOR_SAMPLE","shot=\(rampShotID ?? "unknown") actualNative=\(hardwareZoom) actualZoom=\(actual) targetNative=\(rampTargetZoom) ramping=\(device.isRampingVideoZoom) movementObserved=\(zoomWatchdog.observedMovement) paused=\(rampPaused) holding=\(rampHolding)")
         }
         DispatchQueue.main.async { self.zoom = actual }
-        // Change rate only at two milestones, always toward the original target.
         let progress = (hardwareZoom-rampStartZoom)/max(0.01,rampTargetZoom-rampStartZoom)
         let stage = AutomaticZoomRampProfile.stage(progress:progress)
         if !rampHolding, !rampPaused, device.isRampingVideoZoom, stage > rampStage {
@@ -1677,8 +1638,6 @@ final class CameraController: NSObject, ObservableObject {
                 ShotFramingDiagnostics.log("ZOOM_PROGRESS","stage=\(stage) hardware=\(hardwareZoom) displayed=\(actual) target=\(rampTargetZoom) ramping=\(device.isRampingVideoZoom)")
             } catch { abortAutomaticZoom(generation:generation); return }
         }
-        // Motor completion alone is never Shot ready. Fresh tracked frames must
-        // verify size, position and protected regions before releasing the ramp.
         queue.asyncAfter(deadline:.now()+0.05) { self.observeAutomaticZoom(generation:generation,deadline:deadline) }
     }
 
@@ -1732,11 +1691,8 @@ extension CameraController: AVCaptureVideoDataOutputSampleBufferDelegate {
                 self.processFrame(copy, sourceAspect: aspect, observedAt: now, capturedZoom:frameZoom,ticket:ticket)
             }
         }
-        // No CMSampleBuffer/native pixel buffer is retained by the async closure.
     }
 
-    /// Shared Vision cadence for phone and Sony frames: thermal state first,
-    /// then Low Power Mode, which slows guidance rather than disabling it.
     fileprivate static var analysisInterval: TimeInterval {
         let info = ProcessInfo.processInfo
         return PreviewAnalysisScheduler.powerAdjusted(PreviewAnalysisScheduler.thermalInterval(info.thermalState),
@@ -1754,9 +1710,6 @@ extension CameraController: AVCaptureVideoDataOutputSampleBufferDelegate {
         }
     }
 
-    /// Copy once at admission, then release the capture pool's native buffer.
-    /// The bounded copy preserves the existing 1600px scan references. Vision
-    /// receives its own 640px buffer below; neither affects preview/photo pixels.
     private func previewAnalysisCopy(_ source: CVPixelBuffer) -> CVPixelBuffer? {
         let w = CVPixelBufferGetWidth(source), h = CVPixelBufferGetHeight(source)
         guard w > 0, h > 0 else { return nil }
@@ -1850,8 +1803,6 @@ extension CameraController: AVCaptureVideoDataOutputSampleBufferDelegate {
             bounds = projection.visibleVisionRect(object.boundingBox)
         }
         let inferenceMilliseconds = (ProcessInfo.processInfo.systemUptime-inferenceStarted)*1000
-        // Preserve the last measured seed through a bounded pause, never display it
-        // as a fresh observation. The director handles confidence/loss below.
         if imageBounds == nil, !zooming, !tracker.isRecovering { latestNativeBounds = nil }
         guard guidanceSnapshot() == snapshot, resultGate.isCurrent(ticket) else { return }
         if analysisSubjectReference != tracker.trackingReference {
@@ -1889,7 +1840,7 @@ extension CameraController: AVCaptureVideoDataOutputSampleBufferDelegate {
                 tracker.reset(); latestNativeBounds = nil; scenePlanner.reset(); directZoomPlan = nil
                 shotCapture.cancel(); automaticGuidance.reset(); boxSmoother.reset(); previousMotionSubject = nil
                 publishFraming()
-                return // Never select an old observation as the newly discovered subject.
+                return
             case .verifying:
                 if let shot = framing.shotPlan {
                     restartedVerification = true
@@ -1899,7 +1850,6 @@ extension CameraController: AVCaptureVideoDataOutputSampleBufferDelegate {
             }
             zooming = framing.phase.isAutoFraming
         }
-        // When looking straight up/down, gravity cannot give a meaningful portrait roll.
         let roll = gravity.map { hypot($0.x, $0.y) > 0.2 ? atan2($0.x, -$0.y) * 180 / .pi : 0 } ?? 0
         var relativeMotion:Double?
         if analysisSource == .iPhone, framingMotion?.usable == true, !zooming, now >= manualInferenceResumeAfter, confidence >= 0.65, let bounds {
@@ -2010,7 +1960,7 @@ extension CameraController: AVCaptureVideoDataOutputSampleBufferDelegate {
             let verificationTime = ProcessInfo.processInfo.systemUptime
             let fresh = GuidanceObservationPolicy.fresh(capturedAt:observationTime,evaluatedAt:verificationTime)
             let pairedCameraFresh = capturedZoom?.matchesFrame(capturedAt:observationTime,evaluatedAt:verificationTime) ?? false
-            let currentRegions: [CGRect] = [] // Frozen head/joints are reprojected inside the shot plan.
+            let currentRegions: [CGRect] = []
             let progress = framing.verifyShot(bounds:bounds,label:tracker.label,confidence:confidence,zoom:analysisZoom,
                 stable:framingMotionPermitted,fresh:fresh,timestamp:verificationTime,previewAspect:previewAspect,regions:currentRegions,
                 cameraRamping:(capturedZoom?.ramping ?? true) || liveCamera.ramping,
@@ -2099,13 +2049,9 @@ extension CameraController: AVCaptureVideoDataOutputSampleBufferDelegate {
         else if !zoomMotionAllowed { zoomBlock = .subjectMotion }
         else if !allowPlannedZoom { zoomBlock = .quality }
         else { zoomBlock = nil }
-        // Manual layouts and disabled Auto Zoom use measured verification alone.
         if analysisSource == .iPhone, automaticShotArmed, framingSettingsAllow, framing.phase.isPreparing, !zooming, selectedShot == nil {
             framing.noteBlock(.missingPlan,at:evaluatedAt)
         }
-        // Whole-scene plans have no object bounds: do not send them into the
-        // object-loss recovery gate while their measured wide-frame hold runs.
-        // Manual zoom suspends this motor path, never the analysis/UI pipeline.
         if analysisSource == .iPhone, automaticShotArmed, framingSettingsAllow, evaluatedAt >= analysisManualZoomUntil,
            plan?.selected.sceneAnchor == nil, framing.shotPlan?.sceneAnchor != true,
            let targetZoom = framing.update(bounds: bounds, confidence: confidence, roll: roll, timestamp: evaluatedAt,
@@ -2312,7 +2258,6 @@ extension CameraController: AVCaptureVideoDataOutputSampleBufferDelegate {
         publishAnalysis(snapshot,expires:true) { self.reading = result; self.subjectLabel = label; self.framingPhase = phase; self.framingHoldProgress = progress; self.levelReliable = reliable; self.guidance = presentedMessage; self.compositionPlan = plan }
     }
 
-    // MARK: - Experimental, explicitly requested cloud composition
     func beginCloudScan() -> CloudScanTicket? {
         let current = guidanceSnapshot()
         guard current.enabled, current.source == .iPhone else { return nil }
@@ -2373,8 +2318,6 @@ extension CameraController: AVCaptureVideoDataOutputSampleBufferDelegate {
                         let now = ProcessInfo.processInfo.systemUptime
                         var held = try CloudCompositionMatcher.match(result,capture:capture,live:live,at:now)
                         if let bounds = live.bounds, let evidence = live.scene, !held.isWholeScene {
-                            // Only measured local gain can admit a motor plan. Cloud
-                            // confidence and zoom advice never become a gain score.
                             let scales = FramingPlanner.availableScales(currentZoom:live.zoom,maximumZoom:live.maximumZoom,
                                 detailZoomLimit:self.detailZoomLimit,nativeStops:self.nativeZoomStops,maximumScale:live.maximumZoom/live.zoom)
                             let choices = SceneCompositionPlanner.compare(subject:bounds,evidence:evidence,others:[],enclosingFrames:[],
@@ -2391,8 +2334,6 @@ extension CameraController: AVCaptureVideoDataOutputSampleBufferDelegate {
                             }
                         }
                         guard self.cloudScanGate.finish(capture.requestID) else { throw CloudCompositionError.stale }
-                        // Acceptance revokes old frame proof, not the camera session.
-                        // A newer scan/context may begin after finish; never invalidate it.
                         self.resultGate.invalidate(at:now); self.autofocusRequests.invalidate()
                         DispatchQueue.main.async {
                             guard self.guidanceSnapshot() == snapshot else { return }
@@ -2502,14 +2443,12 @@ extension CameraController: AVCaptureVideoDataOutputSampleBufferDelegate {
         return analysisBuffer
     }
 
-    /// Reuse the actual preview layer's sensor mapping rather than assuming a
-    /// portrait rotation/mirror transform. Layer geometry is read on main only.
     func attachAutofocusPreviewLayer(_ layer:AVCaptureVideoPreviewLayer) {
         guard autofocusPreviewLayer !== layer else { return }
         autofocusPreviewLayer = layer; autofocusRequests.invalidate()
         analysisQueue.async { self.subjectAutofocus.reset() }
     }
-    private func resetSubjectAutofocus() { // Analysis queue.
+    private func resetSubjectAutofocus() {
         subjectAutofocus.reset()
         let revision = autofocusRequests.invalidate()
         queue.async { if self.autofocusRequests.accepts(revision) { self.restoreNormalSubjectFocus() } }
@@ -2519,8 +2458,6 @@ extension CameraController: AVCaptureVideoDataOutputSampleBufferDelegate {
                                        allowHeadInference:Bool) {
         let enabled = SubjectAutofocus.permitted(guidance:snapshot.enabled && guidanceEnabled,
             tracking:tracker.features.subjectTracking,iPhone:analysisSource == .iPhone,manualFocus:autofocusRequests.manuallyControlled)
-        // Manual zoom disarms zoom, not the existing subject tracker or AF.
-        // A retained plan has priority over any transient tracker challenger.
         let expected = framing.phase == .rediscovering ? nil : framing.shotPlan?.trackingReference ?? tracker.trackingReference
         var head: (region:CGRect,observedAt:TimeInterval)?
         if enabled, confidence >= 0.65, let expected, expected == tracker.trackingReference, let imageBounds {
@@ -2569,7 +2506,6 @@ extension CameraController: AVCaptureVideoDataOutputSampleBufferDelegate {
               [point.x,point.y].allSatisfy({ $0.isFinite && (0...1).contains($0) }), let device,
               abs(Double(device.videoZoomFactor/zoomMultiplier)/convertedAtZoom-1) <= 0.06 else { return }
         guard device.isFocusPointOfInterestSupported, device.isFocusModeSupported(.continuousAutoFocus) else {
-            // Leave unsupported/fixed-focus hardware in its existing normal mode.
             return
         }
         lastTrackingFocusEvidence = target.observedAt
@@ -2583,8 +2519,6 @@ extension CameraController: AVCaptureVideoDataOutputSampleBufferDelegate {
             try device.lockForConfiguration()
             defer { device.unlockForConfiguration() }
             device.focusPointOfInterest = point
-            // Keep continuous AF active even while it is adjusting. Point of
-            // interest is not lens distance; AVFoundation controls lens motion.
             if device.focusMode != .continuousAutoFocus { device.focusMode = .continuousAutoFocus }
             ShotFramingDiagnostics.log("AF_POINT_APPLIED","tracker=\(target.identity) x=\(point.x) y=\(point.y) observedHead=\(target.usesObservedHead) adjusting=\(device.isAdjustingFocus) actualLensPosition=\(device.lensPosition) actualZoom=\(Double(device.videoZoomFactor/zoomMultiplier))")
         } catch {
@@ -2606,7 +2540,7 @@ extension CameraController: AVCaptureVideoDataOutputSampleBufferDelegate {
         }
         queue.asyncAfter(deadline:.now()+0.3) { self.observeTrackingFocus(revision:revision) }
     }
-    private func restoreNormalSubjectFocus() { // Camera queue, preserves manual focus/exposure.
+    private func restoreNormalSubjectFocus() {
         trackingFocusWatchdogRunning = false; trackingFocusWatchdogRevision += 1
         guard captureCompletion == nil else { pendingTrackingFocusRestore = true; return }
         pendingTrackingFocusRestore = false
@@ -2626,7 +2560,6 @@ extension CameraController: AVCaptureVideoDataOutputSampleBufferDelegate {
 extension CameraController: AVCapturePhotoCaptureDelegate {
     func photoOutput(_ output: AVCapturePhotoOutput, didFinishCaptureFor resolvedSettings: AVCaptureResolvedPhotoSettings,
                      error: Error?) {
-        // Some device failures occur before processing produces any image.
         queue.async {
             guard self.pendingCaptureID == resolvedSettings.uniqueID else { return }
             if let error { self.pendingError = error }
@@ -2679,9 +2612,6 @@ extension CameraController: AVCapturePhotoCaptureDelegate {
     }
 }
 
-/// Which capture-session interruptions deserve an on-screen explanation.
-/// Backgrounding, calls, Siri and similar system interruptions resume by
-/// themselves and must not leave a stale alert over a working camera.
 enum CameraInterruptionPolicy {
     static func message(for reason: AVCaptureSession.InterruptionReason?) -> String? {
         switch reason {

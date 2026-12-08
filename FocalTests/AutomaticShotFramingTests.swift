@@ -82,7 +82,6 @@ final class AutomaticShotFramingTests: XCTestCase {
     }
     func testAchievedGeometryCannotCompleteBeforeActualTargetZoom() throws {
         let plan = try shot(); var planner = ramp(plan)
-        // Geometry alone must not acknowledge a target the device never applied.
         XCTAssertEqual(planner.verifyShot(bounds:plan.desiredBounds,label:"Cat",confidence:0.9,zoom:1.7,stable:true,fresh:true,timestamp:2,previewAspect:1),.continuing)
         XCTAssertFalse(planner.shotVerified)
         XCTAssertEqual(planner.verifyShot(bounds:plan.desiredBounds,label:"Cat",confidence:0.9,zoom:2,stable:true,fresh:true,timestamp:2.3,previewAspect:1),.holding)
@@ -207,7 +206,6 @@ final class AutomaticShotFramingTests: XCTestCase {
         var planner = FramingPlanner()
         planner.confirmCurrentFrame(eligible:true,timestamp:0,holdDuration:1)
         XCTAssertFalse(planner.currentFrameVerified)
-        // Positive dwell requires observations between the endpoints.
         planner.confirmCurrentFrame(eligible:true,timestamp:0.5,holdDuration:1)
         planner.confirmCurrentFrame(eligible:true,timestamp:1,holdDuration:1)
         XCTAssertTrue(planner.currentFrameVerified); XCTAssertEqual(planner.directorState(hasPlan:true),.ready)

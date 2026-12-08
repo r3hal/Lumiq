@@ -1,8 +1,6 @@
 import XCTest
 @testable import Focal
 
-/// The recordings supply the observed sequence, not sensor telemetry or exact boxes.
-/// Geometry below is a controlled regression fixture, not measurements extracted from video.
 final class FramingVideoRegressionTests: XCTestCase {
     private let subject = CGRect(x:0.4,y:0.4,width:0.2,height:0.2)
     private func scene() -> SceneCompositionPlan {

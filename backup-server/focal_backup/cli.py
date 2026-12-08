@@ -6,7 +6,6 @@ import json
 from .store import Settings, Store, TARGET_FOLDER_ID
 from .google_drive import OwnerGoogleAuthorization, GoogleDrive, GoogleFailure
 
-
 def main():
     parser = argparse.ArgumentParser()
     actions = parser.add_subparsers(dest="action", required=True)
@@ -50,8 +49,6 @@ def main():
         asyncio.run(OwnerGoogleAuthorization(store).revoke())
         print("Owner Drive authorization revoked. Stored originals and pending work are preserved.")
     elif args.action == "discard-pending":
-        # Owner must stop the worker first. Device must be revoked to prevent
-        # re-enrollment racing this explicit deletion of server staging only.
         with store.transaction() as db:
             device = db.execute("SELECT revoked FROM devices WHERE id=?", (args.device_id,)).fetchone()
             if not device or not device[0]:
@@ -80,7 +77,6 @@ def main():
         print(json.dumps({"drive_connected": OwnerGoogleAuthorization(store).connected,
                           "target_folder_id": TARGET_FOLDER_ID, "folder_status": store.get("folder_status") or "needs_selection",
                           "resources": counts, "errors": errors, "worker_health": store.get("worker_health") or "not_started", "devices": devices}, indent=2))
-
 
 if __name__ == "__main__":
     main()

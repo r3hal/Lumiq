@@ -122,7 +122,6 @@ private fun GuideDialog(onDismiss: () -> Unit) {
     LumiqDialog("How to use Lumiq", onDismiss = onDismiss, primary = "Got it" to onDismiss) { GuideContent() }
 }
 
-/** The field guide as titled sections. */
 @Composable
 fun GuideContent() {
     Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {

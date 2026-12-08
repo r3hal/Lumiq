@@ -5,7 +5,6 @@ import Foundation
 
 struct SubjectObservation {
     let boundingBox: CGRect
-    /// Tracking confidence, or measured proposal support after selection dwell.
     let confidence: Float
     init(_ observation: VNDetectedObjectObservation) {
         boundingBox = observation.boundingBox; confidence = observation.confidence
@@ -15,14 +14,12 @@ struct SubjectObservation {
     }
 }
 
-/// Real detectors propose regions; relevance and temporal evidence select one.
-/// Tracking retains it; tap intent bypasses automatic relevance, never boundaries.
 final class SubjectTracker {
     private struct Detection { var observation: VNDetectedObjectObservation; var candidate: SubjectCandidate }
     private let requestLock = NSLock()
     private var activeRequests: [VNRequest] = []
-    private var acquisitionRevision = 0 // Protected by requestLock, including cancellation from UI.
-    private var observationAdmission: SubjectInferenceAdmission? // Analysis queue; shared with head refinement of this frame.
+    private var acquisitionRevision = 0
+    private var observationAdmission: SubjectInferenceAdmission?
     private var sequence = VNSequenceRequestHandler()
     private var tracking: VNTrackObjectRequest?
     private var candidates: [Detection] = []
@@ -51,8 +48,6 @@ final class SubjectTracker {
     private(set) var isRecovering = false
     private(set) var features = SubjectAnalysisFeatures()
     private var enclosingRectangles: [CGRect] = []
-    /// Only detector observations fresh enough for scene context. Tracked
-    /// subject movement does not make old background detections fresh again.
     func compositionSubjects(at timestamp: TimeInterval) -> [SubjectCandidate] {
         guard timestamp >= lastDetection, timestamp-lastDetection <= 1.5 else { return [] }
         return candidates.map(\.candidate).filter { $0.score(configuration:selector.configuration) != nil }
@@ -84,8 +79,6 @@ final class SubjectTracker {
         return SubjectAnatomy(face:visibleFace,headYaw:face?.yaw,joints:visiblePoints,timestamp:sourceTime)
     }
 
-    /// Only refine the region of the already selected identity. This never
-    /// calls the selector, changes a ShotPlan, or starts another Vision tracker.
     func focusRegion(in buffer:CVPixelBuffer,subject:CGRect,identity:String,projection:PreviewProjection,
                      observedAt:TimeInterval,allowInference:Bool,canContinue:() -> Bool) -> (region:CGRect,observedAt:TimeInterval)? {
         guard trackingReference == identity, SubjectAutofocus.validVisible(subject) else { return nil }
@@ -100,7 +93,6 @@ final class SubjectTracker {
             lastFocusHeadAttempt = observedAt
             var heads = [CGRect]()
             var cancelledRefresh = false
-            // Reuse anatomy from this image before requesting a targeted refresh.
             if category != .pet, observedAt >= faceTime, observedAt-faceTime <= 0.3 {
                 heads = facesForAssessment.filter { $0.confidence >= 0.65 && SubjectAutofocus.contains(subject,$0.box) }.map(\.box)
             } else if category == .pet, observedAt >= poseTime, observedAt-poseTime <= 0.3 {
@@ -126,7 +118,6 @@ final class SubjectTracker {
                 } catch { heads = []; cancelledRefresh = !permitsAcquisition(admission) }
             }
             guard canContinue() else { return nil }
-            // Ambiguous/absent head detection falls back to the tracked body.
             if heads.count == 1, let head = heads.first {
                 focusHead = TrackedFocusRegion(identity:identity,subject:subject,region:head,observedAt:observedAt)
             } else if !cancelledRefresh { focusHead = nil }
@@ -179,8 +170,6 @@ final class SubjectTracker {
     func setIntent(_ intent: PhotographyIntent) {
         selector.configuration.intent = intent; reset()
     }
-    /// Offline, single-image inspection reuses the live detectors. It does not
-    /// synthesize repeated frames or pretend to have temporal tracking evidence.
     func inspectStillImage(_ buffer:CVPixelBuffer,intent:PhotographyIntent,selectedOnly:Bool = true) -> [SubjectCandidate] {
         selector.configuration.intent = intent
         let observed = detect(in:buffer,detailBuffer:buffer,timestamp:ProcessInfo.processInfo.systemUptime,
@@ -243,14 +232,12 @@ final class SubjectTracker {
                     tracking.inputObservation = result; retained = result
                     trackedCandidate?.bounds = result.boundingBox; trackedCandidate?.confidence = Double(result.confidence)
                 }
-            } catch { /* Do not display an old rectangle as a new observation. */ }
+            } catch { }
             if retained != nil { retainedLossSince = nil }
             if retained == nil, retainSelection, reacquisitionGrace > 0 {
                 if retainedLossSince == nil { retainedLossSince = timestamp }
                 if timestamp-(retainedLossSince ?? timestamp) < reacquisitionGrace {
                     isRecovering = true
-                    // A stopped ramp can reacquire the same localized identity.
-                    // Never promote an arbitrary same-named person elsewhere.
                     if !trackingOnly, permitsAcquisition(admission), timestamp-lastDetection >= 0.35, let previous = trackedCandidate {
                         lastDetection = timestamp
                         let found = detect(in:buffer,detailBuffer:detailBuffer ?? buffer,timestamp:timestamp,visibleRegion:visibleRegion,admission:admission,canContinue:canContinue)
@@ -272,11 +259,8 @@ final class SubjectTracker {
                 selector.reset(); candidates = []; trackingReference = nil; label = manual ? "Your subject" : "Auto subject"
             } else if retained == nil { isRecovering = true; return nil }
         }
-        // During a lens ramp, only verify the chosen subject. No new acquisition
-        // or semantic switching can silently redirect an automatic zoom.
         if trackingOnly { return retained.map { SubjectObservation($0) } }
         if retainSelection, let retained { return SubjectObservation(retained) }
-        // Manual tap remains available when automatic selection is disabled.
         guard features.allowsAcquisition(manual: manual) else { return retained.map { SubjectObservation($0) } }
         guard permitsAcquisition(admission) else { return retained.map { SubjectObservation($0) } }
         let interval: TimeInterval = !trackingEnabled ? 0 : retained == nil ? 0.65 : 1.1
@@ -285,14 +269,10 @@ final class SubjectTracker {
         let detected = detect(in: buffer, detailBuffer: detailBuffer ?? buffer, timestamp: timestamp, visibleRegion: visibleRegion, admission:admission, canContinue: canContinue)
         guard canContinue() else { return nil }
         candidates = detected
-        // A gesture cancellation may arrive after useful detectors completed.
-        // Keep that evidence, but never select a new identity from the old pass.
         guard acquisitionIsCurrent(admission) else { return retained.map { SubjectObservation($0) } }
         if let index = selector.select(detected.map(\.candidate), timestamp: timestamp,
                                        current: retained == nil ? nil : trackedCandidate, manualPoint: manual ? selectedPoint : nil) {
             start(detected[index])
-            // A saliency proposal may have no detector confidence. Verify it
-            // with the tracker before displaying it or arming automatic zoom.
             if !trackingEnabled { return SubjectObservation(candidate: detected[index].candidate) }
             return detected[index].observation.confidence >= 0.4 ? SubjectObservation(detected[index].observation) : nil
         }
@@ -326,7 +306,6 @@ final class SubjectTracker {
                 return canContinue()
             } catch { return false }
         }
-        // An unsupported/failed request must not discard other detector stages.
         var semanticRequests: [VNRequest] = [faces, people]
         if petDetection { semanticRequests.append(animals) }
         if !run(semanticRequests), mayInfer() {
@@ -335,8 +314,6 @@ final class SubjectTracker {
         guard canContinue() else { return [] }
         faceTime = timestamp
         facesForAssessment = (faces.results ?? []).map { ($0.boundingBox,$0.yaw?.doubleValue,$0.confidence) }
-        // Pose provides only confidently visible joints, never an assumption
-        // that missing joints are clipped. Unsupported requests remain optional.
         if mayInfer(), ProcessInfo.processInfo.thermalState != .serious && ProcessInfo.processInfo.thermalState != .critical, timestamp-lastPoseAttempt >= 2.5 {
             lastPoseAttempt = timestamp
             #if !targetEnvironment(simulator)
@@ -391,8 +368,6 @@ final class SubjectTracker {
             guard let recognized = animal.labels.first, recognized.confidence >= 0.55 else { continue }
             append(animal, category: .pet, label: recognized.identifier.capitalized, semanticConfidence: Double(recognized.confidence))
         }
-        // People do not bypass the object path. Attention and objectness provide
-        // complementary real boundaries for furniture, plants and products.
         var proposals: [VNDetectedObjectObservation] = []
         proposals += (objectness.results?.first?.salientObjects ?? []).map { $0 as VNDetectedObjectObservation }
         proposals += (attention.results?.first?.salientObjects ?? []).map { $0 as VNDetectedObjectObservation }
@@ -424,8 +399,6 @@ final class SubjectTracker {
                 return candidate.category.semantic && !overlap.isNull && area > 0 && overlap.width * overlap.height / area > 0.6
             }
         }.prefix(4))
-        // All optional stages share the source-frame deadline. Keep completed
-        // detector results when it expires; do not begin another crop or retry.
         var identities = [Int: (name: String, confidence: Double)]()
         for (index, object) in eligible.enumerated() {
             identities[index] = cropIdentities.identity(for:object.boundingBox,at:timestamp)
@@ -470,8 +443,6 @@ final class SubjectTracker {
                 scene = SubjectScene(label: result.identifier, confidence: result.confidence, timestamp: timestamp)
             } else { scene = nil }
         }
-        // Composition merit is category-neutral. Real named objects can win
-        // through isolation/detail/usable framing, even when a person exists.
         for index in detections.indices {
             let c = detections[index].candidate
             let size = min(1,c.visibleArea/0.08)*max(0,min(1,(0.85-c.visibleArea)/0.25))
@@ -517,8 +488,6 @@ final class SubjectTracker {
                 let printed = PrintedSubjectEvidence.identify(lines, inside: box)
                 if !(rectangle is VNRectangleObservation) && printed == nil { continue }
                 var name = printed?.name, confidence = printed?.confidence ?? 0
-                // A useful geometric candidate need not have drawn saliency.
-                // Read its real high-resolution crop before giving up on it.
                 if (printed == nil || (printed?.confidence ?? 0) < 0.65) && permitsAcquisition(admission) {
                     let roi = box.intersection(visibleRegion)
                     let rect = CGRect(x: roi.minX * full.extent.width, y: roi.minY * full.extent.height,
@@ -535,8 +504,6 @@ final class SubjectTracker {
                 }
                 guard canContinue(), let name else { continue }
                 let features = evidence.features(for: box, saliencyProminence: nil)
-                // Detector confidence is contour/saliency evidence, not an
-                // assertion that the product is isolated from its background.
                 let prominence = max(features.prominence, Double(rectangle.confidence) * 0.7)
                 let candidate = SubjectCandidate(bounds: box, confidence: Double(rectangle.confidence), category: SubjectCategory.classified(name),
                     label: name, classificationConfidence: confidence, textConfidence: printed?.confidence ?? 0,

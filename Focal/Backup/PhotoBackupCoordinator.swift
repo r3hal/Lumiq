@@ -128,8 +128,6 @@ final class PhotoBackupCoordinator:ObservableObject,PhotoBackupRecording {
         return .init(destinationID:destination.id,deviceID:destination.deviceID,server:destination.server,
             datePath:BackupEnrollment.day(photo.createdAt),sources:sources)
     }
-    /// Called only after all local bytes AND the library manifest have committed.
-    /// Do not await hashing, network, staging or queue persistence on the shutter path.
     func saved(_ photo:SavedPhoto) {
         let engine = self.engine,ready = bootstrap
         Task.detached(priority:.utility) {
@@ -141,7 +139,7 @@ final class PhotoBackupCoordinator:ObservableObject,PhotoBackupRecording {
     func deleted(_ id:UUID) { let engine = self.engine,ready = bootstrap;Task(priority:.utility){ await ready?.value;await engine.removeCapture(id) } }
     nonisolated static func capture(_ photo:SavedPhoto) -> BackupCapture? {
         guard let enrollment = photo.backupEnrollment,!photo.isDemo,photo.cameraOrigin == CameraSource.iPhone.rawValue else { return nil }
-        var metadata = photo;metadata.backupEnrollment = nil // No enrollment/credential information in the Drive sidecar.
+        var metadata = photo;metadata.backupEnrollment = nil
         guard let bytes = try? JSONEncoder().encode(metadata) else { return nil }
         return .init(id:photo.id,createdAt:photo.createdAt,enrollment:enrollment,metadata:bytes)
     }

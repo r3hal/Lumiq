@@ -136,7 +136,7 @@ final class FramingPlannerTests: XCTestCase {
             planner.update(bounds:CGRect(x:x,y:0.4,width:0.2,height:0.2),confidence:1,roll:0,timestamp:time,currentZoom:1,maximumZoom:3,holdDuration:1.5)
         }
         XCTAssertNil(step(0,0.37)); XCTAssertNil(step(0.5,0.39)); XCTAssertNil(step(1,0.415))
-        XCTAssertNil(step(1.5,0.43)) // Aggregate drift invalidates the original anchor.
+        XCTAssertNil(step(1.5,0.43))
         XCTAssertNil(step(2,0.43)); XCTAssertNotNil(step(2.6,0.43))
     }
     func testOffCenterZoomRetainsCompositionAndInvalidZoomCannotStart() throws {

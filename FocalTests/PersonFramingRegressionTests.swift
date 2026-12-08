@@ -1,9 +1,6 @@
 import XCTest
 @testable import Focal
 
-/// The supplied 32.7s recording shows a selected frame, alternating hold/missing
-/// plan messages and unchanged 1.1x. These controlled inputs reproduce code
-/// gates; they are not Core Motion/Vision/device telemetry extracted from video.
 final class PersonFramingRegressionTests: XCTestCase {
     private let bounds = CGRect(x:0.4,y:0.4,width:0.2,height:0.2)
     private func scene() -> SceneCompositionPlan {

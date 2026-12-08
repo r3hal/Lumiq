@@ -1,6 +1,5 @@
 import Foundation
 
-/// Matches resizeAspectFill: Vision's full image can be wider than the visible preview.
 struct PreviewProjection {
     let imageAspect: Double
     let previewAspect: Double

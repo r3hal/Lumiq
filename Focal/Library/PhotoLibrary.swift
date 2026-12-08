@@ -111,7 +111,6 @@ final class PhotoLibrary: ObservableObject {
         if rawData != nil { photo.rawFilename = UUID().uuidString + ".dng" }
         if let originalData { photo.originalFilename = UUID().uuidString + "." + Self.fileExtension(originalData) }
         if scanData != nil { photo.scanFilename = UUID().uuidString + ".jpg" }
-        // Read the file header only, without decoding/re-encoding the full-resolution capture.
         if let source = CGImageSourceCreateWithData(data as CFData, nil),
            let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any] {
             let width = properties[kCGImagePropertyPixelWidth] as? Int
@@ -150,8 +149,6 @@ final class PhotoLibrary: ObservableObject {
         return (type as String).lowercased().contains("hei") ? "heic" : "jpg"
     }
 
-    /// Replace only the review derivative; keep camera JPEG, edit baseline and
-    /// RAW under their existing names. Commit the manifest before removing files.
     func finishPhoneReview(_ photo: SavedPhoto, data: Data, recipe: EditRecipe, developedFromRAW: Bool) async throws -> SavedPhoto {
         guard canWrite, photo.canUsePhoneEditor, let index = photos.firstIndex(where: { $0.id == photo.id }) else { throw LibraryError.unavailable }
         guard photos[index].canUsePhoneEditor else { throw LibraryError.unavailable }
@@ -212,7 +209,6 @@ final class PhotoLibrary: ObservableObject {
         try persist(next)
         photos = next
         backupCoordinator?.deleted(photo.id)
-        // A failed file removal only leaves an unreferenced file, never a broken manifest.
         var failure: Error?
         for file in [url(for: photo), rawURL(for: photo), originalURL(for: photo), scanURL(for: photo), editingSourceURL(for: photo), widePreviewURL(for:photo)].compactMap({ $0 }) {
             guard FileManager.default.fileExists(atPath: file.path) else { continue }
@@ -238,8 +234,6 @@ final class PhotoLibrary: ObservableObject {
             }
             if let raw {
                 if separateRAW {
-                    // A cropped JPEG and full-sensor DNG have different framing. Export as
-                    // separate assets rather than pretending they are an identical image pair.
                     let rawRequest = PHAssetCreationRequest.forAsset()
                     rawRequest.addResource(with: .photo, fileURL: raw, options: nil)
                 } else { request.addResource(with: .alternatePhoto, fileURL: raw, options: nil) }

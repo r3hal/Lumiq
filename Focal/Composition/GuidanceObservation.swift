@@ -1,6 +1,5 @@
 import Foundation
 
-/// A confidence filter can delay trust, never make a weak raw observation strong.
 struct GuidanceConfidenceFilter {
     private var value: Double?
     private var subject: String?
@@ -15,7 +14,6 @@ struct GuidanceConfidenceFilter {
     }
 }
 
-/// Maximum observation age is a guidance policy, not a preview frame limit.
 enum GuidanceObservationPolicy {
     static let maximumAge: TimeInterval = 0.9
     static func fresh(capturedAt: TimeInterval, evaluatedAt: TimeInterval) -> Bool {
@@ -23,17 +21,12 @@ enum GuidanceObservationPolicy {
     }
     static func permitsZoom(stable: Bool, relativeSpeed: Double?, fresh: Bool, trackedSubject:Bool = false) -> Bool {
         guard stable, fresh else { return false }
-        // Velocity needs two comparable observations. Missing velocity is not
-        // measured motion; a reliable retained track and crop checks can admit
-        // framing while that optional estimate is unavailable.
         guard let relativeSpeed else { return trackedSubject }
         guard relativeSpeed.isFinite else { return false }
         return relativeSpeed >= 0 && relativeSpeed <= 0.35
     }
 }
 
-/// Evidence must be consecutive; time without observations never earns dwell.
-/// Retention uses a separate, bounded geometric tolerance, not a loss grace.
 struct ReadyContinuity {
     private(set) var ready = false
     private var since: TimeInterval?
@@ -58,9 +51,6 @@ struct ReadyContinuity {
     }
 }
 
-/// Compare a wide scene with its acquisition anchor, not only the preceding
-/// sample, so a slow pan cannot carry an old hold into a different view.
-/// This is a bounded photometric reset, not semantic scene recognition.
 struct ReadySceneContinuity {
     private var reference: [Double]?
     private var identity: String?
@@ -90,8 +80,6 @@ struct ReadySceneContinuity {
     }
 }
 
-/// Admission, publication and expiry share a revision. An old expiry may clear
-/// only its own displayed result, even while a newer frame is still in flight.
 final class GuidanceResultGate: @unchecked Sendable {
     struct Ticket: Equatable, Sendable {
         let revision: Int
@@ -134,8 +122,6 @@ final class GuidanceResultGate: @unchecked Sendable {
     }
 }
 
-/// Immutable, measured scene state. Coordinates are normalized visible-preview
-/// coordinates (top-left origin); it owns no capture buffer or photographs.
 struct GuidanceSceneSnapshot {
     var observedAt: TimeInterval
     var evaluatedAt: TimeInterval
@@ -161,7 +147,6 @@ struct GuidanceSceneSnapshot {
 #if DEBUG || FOCAL_EVALUATION
 import OSLog
 
-/// Local developer logs only. No pixels, file names, network or telemetry SDK.
 struct GuidanceDiagnostics {
     private let logger = Logger(subsystem:"app.focal",category:"Guidance")
     private var lastLog: TimeInterval = -.infinity

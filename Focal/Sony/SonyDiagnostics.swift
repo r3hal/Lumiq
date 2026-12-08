@@ -1,6 +1,5 @@
 import Foundation
 
-/// Bounded structured local diagnostics. No preview pixels or photo URLs.
 final class SonyDiagnostics: @unchecked Sendable {
     struct Entry: Codable { let time:Date; let event:String; let fields:[String:String] }
     private let lock = NSLock()

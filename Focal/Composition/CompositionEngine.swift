@@ -1,6 +1,5 @@
 import Foundation
 
-/// Unit coordinates use the top-left as the origin, matching the portrait preview.
 struct UnitPoint2D: Equatable, Sendable {
     var x: Double
     var y: Double
@@ -33,10 +32,8 @@ struct CompositionReading {
     var plannedSubjectBounds: CGRect?
     var shotPlanID: String?
     var shotStatus: ShotDirectorState?
-    // Set by the camera service only for a director-verified whole-scene shot.
-    // A READY message or an invalid object box is not evidence of this state.
     var sceneFrameVerified = false
-    var mirrored = false // Physical pan directions reverse horizontally in a front preview.
+    var mirrored = false
     func alignmentPercent(previewAspect: Double) -> Double? {
         guard state != .searching, let subject, subject.x.isFinite, subject.y.isFinite, rollDegrees.isFinite else { return nil }
         let distance = hypot(subject.x-target.x,(subject.y-target.y)/max(0.1,previewAspect))
@@ -79,7 +76,6 @@ struct CompositionEngine {
         if let lastSeen, timestamp <= lastSeen || timestamp-lastSeen > GuidanceObservationPolicy.maximumAge { alignedSince = nil; ready = false }
         guard let subject, subject.x.isFinite, subject.y.isFinite,
               (0...1).contains(subject.x), (0...1).contains(subject.y) else {
-            // A single missed frame must not choose a new corner or flash a ready check.
             alignedSince = nil; ready = false
             if let lastSeen, timestamp - lastSeen < 0.4, let point = smoothedSubject {
                 return CompositionReading(state: .searching, subject: point,
@@ -95,7 +91,6 @@ struct CompositionEngine {
         }
         lastSeen = timestamp
         let old = smoothedSubject ?? subject
-        // A new subject must settle independently; do not interpolate across a scene cut.
         if old.distance(to: subject) > 0.3 {
             smoothedSubject = subject
             lockedTarget = nil
@@ -109,8 +104,6 @@ struct CompositionEngine {
             : preferredTarget ?? lockedTarget ?? Self.target(for: point, mode: mode)
         if lockedTarget != target && !acceptCurrentFrame { alignedSince = nil; ready = false }
         lockedTarget = target
-        // Check both the raw observation and filtered position so smoothing cannot fake readiness.
-        // Measure actual screen distance for the selected preview aspect ratio.
         let verticalScale = 1 / max(0.1, previewAspect)
         let distance = max(hypot(point.x - target.x, (point.y - target.y) * verticalScale),
                            hypot(subject.x - target.x, (subject.y - target.y) * verticalScale))

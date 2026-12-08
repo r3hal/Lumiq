@@ -1,7 +1,6 @@
 #if DEBUG || FOCAL_EVALUATION
 import Foundation
 
-// Frozen decision code from published Focal 2.2/build 19.
 struct BaselineProfile22 {
     let minimumArea: Double
     let maximumArea: Double
@@ -174,13 +173,9 @@ enum BaselineFeasibility22 {
                 return decision(.tighterCrop,"The evaluated tighter frame keeps the subject visible",assessment.sizePenalty)
             }
         }
-        // Texture, fur, bedding and low edge energy alone do not justify
-        // isolation, an angle change, a focus claim or anatomical clipping.
         return decision(.none,"Ready to shoot",0)
     }
 }
-
-
 
 struct BaselineMemory22 {
     private static func opposes22(_ a:GuidanceAction,_ b:GuidanceAction) -> Bool {
@@ -227,8 +222,6 @@ struct BaselineMemory22 {
     }
 }
 
-
-
 struct BaselineCropCandidate22 {
     let crop: CGRect
     let fitness: Double
@@ -268,8 +261,6 @@ enum BaselineCropSearch22 {
                 let relative = CGRect(x:(subject.minX-crop.minX)/crop.width,y:(subject.minY-crop.minY)/crop.height,width:subject.width/crop.width,height:subject.height/crop.height)
                 let relativeOthers = context.map { item in CompositionContextSubject(bounds:CGRect(x:(item.bounds.minX-crop.minX)/crop.width,y:(item.bounds.minY-crop.minY)/crop.height,width:item.bounds.width/crop.width,height:item.bounds.height/crop.height),label:item.label,confidence:item.confidence) }
                 let measured = BaselineAssessment22.evaluate(bounds:relative,confidence:1,label:label,intent:intent,stable:true,exposure:nil,evidence:nil,others:relativeOthers)
-                // Only measured scale/visibility/margins/position improvements
-                // count; cleaner unknown surroundings are never assumed.
                 guard let measuredFitness = measured.fitness else { continue }
                 let fitness = measuredFitness-(scale-1)*0.012
                 let centered = abs(crop.midX-0.5) < 0.001 && abs(crop.midY-0.5) < 0.001
@@ -302,8 +293,6 @@ struct BaselinePlanner22 {
                          timestamp: TimeInterval, maximumScale: Double = 1, freeze: Bool = false, intent: PhotographyIntent = .auto, availableScales: [Double]? = nil) -> SceneCompositionPlan? {
         guard timestamp.isFinite else { reset(); return nil }
         guard let subject, Self.valid(subject), confidence >= 0.55 else {
-            // Return no plan/box during loss; preserve the choice only for a
-            // short tracker recovery, never across a different subject.
             if lastSeen.map({ timestamp < $0 || timestamp-$0 > 0.6 }) ?? true { reset() }
             return nil
         }
@@ -356,8 +345,6 @@ struct BaselinePlanner22 {
     private func retainingTarget(_ option: CompositionOption, from old: SceneCompositionPlan, subject: CGRect) -> CompositionOption {
         var retained = option
         if option.isCurrentFrame { return option }
-        // Retain the chosen side/corner through ordinary panning. Adjust only
-        // if a larger subject would cross an edge at that target.
         retained.target = Self.safeTarget(old.target,subject:subject)
         return retained
     }
@@ -372,7 +359,6 @@ struct BaselinePlanner22 {
         let group = context + [CompositionContextSubject(bounds:subject,label:"Selected",confidence:1)]
         let hasGroup = context.count > 0
         let enclosing = enclosingFrames.filter { valid($0) && $0.contains(subject) && $0.width*$0.height > subject.width*subject.height*1.7 }
-        // Exclude short subject contours from environment line evidence.
         let environmentLines = evidence.lines.filter { line in
             !subject.insetBy(dx:-0.03,dy:-0.03).contains(CGPoint(x:line.start.x,y:line.start.y))
                 && !subject.insetBy(dx:-0.03,dy:-0.03).contains(CGPoint(x:line.end.x,y:line.end.y))
@@ -392,7 +378,6 @@ struct BaselinePlanner22 {
         add(.goldenRatio,golden,0.55,"gentle off-center placement")
         if evidence.symmetry > 0.72 { add(.symmetry,.init(x:0.5,y:0.5),0.62+evidence.symmetry*0.2,"align the mirrored scene") }
         if max(left.calm,right.calm) > 0.76 && subject.width*subject.height < 0.28 && !hasGroup {
-            // Subject to left preserves the observed calm RIGHT side.
             let x = right.calm >= left.calm ? 1.0/3 : 2.0/3
             add(.negativeSpace,.init(x:x,y:0.5),0.65+max(left.calm,right.calm)*0.12,"keep the calm space \(x < 0.5 ? "on the right" : "on the left")")
         }
@@ -430,13 +415,10 @@ struct BaselinePlanner22 {
             let scales = canTighten ? Array(Set([1.0] + choices.filter { $0.isFinite && $0 >= 1 && $0 <= min(maximumScale,intent.maximumCropScale) })).sorted() : [1.0]
             var best: CompositionOption?
             for scale in scales {
-                // Physical phone zoom is centered. Score ONLY that observed
-                // crop; never score unknown scenery revealed by future panning.
                 let crop = CGRect(x:(1-1/scale)/2,y:(1-1/scale)/2,width:1/scale,height:1/scale)
                 guard crop.insetBy(dx:0.025/scale,dy:0.025/scale).contains(subject),
                       context.allSatisfy({ crop.contains($0.bounds) }), enclosing.allSatisfy({ crop.contains($0) }) else { continue }
                 let relative = CGRect(x:(subject.minX-crop.minX)/crop.width,y:(subject.minY-crop.minY)/crop.height,width:subject.width/crop.width,height:subject.height/crop.height)
-                // The whole subject must also fit at its intended final mark.
                 let safe = safeTarget(target,subject:relative)
                 guard safe.distance(to:target) < 0.001 else { continue }
                 let area = Double(relative.width*relative.height)
@@ -461,8 +443,6 @@ struct BaselinePlanner22 {
         for index in ranked.indices {
             let option = ranked[index]
             let cropGain = measured.first(where: { $0.crop == option.crop && $0.mapsToCameraZoom })?.improvement ?? 0
-            // A target shift is justified only by an observed position issue.
-            // Existing comfortable off-center placement incurs no penalty.
             let targetGain = baseline.positionPenalty > 0 ? min(0.2,baseline.positionPenalty*0.2) : 0
             ranked[index].measuredImprovement = max(cropGain,targetGain)
             if cropGain >= BaselineCropSearch22.minimumImprovement && baseline.positionPenalty == 0 {
@@ -560,14 +540,11 @@ struct BaselineGuidance22 {
     }
 }
 
-
 extension SubjectCandidate {
     func baselineScore22(configuration: SubjectSelectionConfiguration) -> Double? {
         guard configuration.intent.accepts(category) else { return nil }
         guard validBoundary, confidence >= configuration.minimumConfidence,
               [prominence, isolation, detail, textureDensity, classificationConfidence, textConfidence, compositionPotential].allSatisfy(\.isFinite) else { return nil }
-        // Recognized people/pets should not need a high-contrast background.
-        // A salient region needs a specific, confident name AND separation.
         if !category.semantic {
             guard category != .landscape, category != .background,
                   SubjectIdentity.name(label) != nil, classificationConfidence >= 0.25 else { return nil }
@@ -585,13 +562,9 @@ extension SubjectCandidate {
         }
         let area = visibleArea
         let sizeQuality = min(1, area / 0.035) * max(0, min(1, (0.85 - area) / 0.25))
-        // Fur, clothing and bedding texture cannot outweigh a strong native
-        // person/pet recognition. Anonymous salient regions retain the penalty.
         let texturePenalty = category.semantic ? 0.03 : category == .nature ? 0.02 : textConfidence >= 0.65 ? 0.06 : 0.22
         let score = 0.35 * confidence + 0.12 * category.priority + 0.15 * classificationConfidence
             + 0.12 * prominence + 0.08 * isolation + 0.07 * sizeQuality + 0.11 * centerPreference - texturePenalty * textureDensity
-        // Small peripheral people should not eclipse an isolated foreground
-        // product. A central portrait keeps its normal semantic priority.
         let peripheralPenalty = category.semantic && area < 0.035 ? (1 - centerPreference) * 0.12 : 0
         return max(0, min(1, score - peripheralPenalty + max(0,min(1,compositionPotential))*0.10))
     }
@@ -622,8 +595,6 @@ extension AssessmentMeasurements {
 
 #if DEBUG || FOCAL_EVALUATION
 extension SceneCompositionEvidence {
-    /// Each sequence entry is a different analyzed photograph. Preserve its
-    /// measured pixels/lines while expressing its annotation's observation time.
     init(evaluationSnapshot original:SceneCompositionEvidence,at time:TimeInterval) {
         image = original.image; timestamp = time; lines = original.lines
         symmetry = original.symmetry; repetition = original.repetition

@@ -1,6 +1,5 @@
 import Foundation
 
-/// Observes the existing director; owns no plan, camera, or transition policy.
 struct FramingTransitionTrace {
     private var session: Int?
     private var beganAt: TimeInterval = 0
@@ -37,8 +36,6 @@ struct FramingTransitionTrace {
     static func flag(_ value:Bool) -> String { value ? "YES" : "NO" }
 }
 
-/// Bounded in-memory developer trace, explicitly exported by the photographer.
-/// Stores text measurements/events only, never camera frames or photographs.
 final class FramingTraceBuffer: @unchecked Sendable {
     private let lock = NSLock()
     private let limit: Int

@@ -108,7 +108,6 @@ final class CloudCompositionTests: XCTestCase {
     func testNewScanAndOldCompletionCannotClearCurrentScan() {
         let gate = CloudScanRequestGate(); let old = gate.begin(); let newer = gate.begin()
         XCTAssertFalse(gate.accepts(old)); XCTAssertFalse(gate.finish(old)); XCTAssertTrue(gate.accepts(newer)); XCTAssertTrue(gate.finish(newer)); XCTAssertFalse(gate.finish(newer))
-        // A rescan can start just after acceptance, before old async cleanup.
         let afterAcceptance = gate.begin()
         XCTAssertFalse(gate.finish(newer)); XCTAssertTrue(gate.accepts(afterAcceptance))
     }
@@ -203,7 +202,6 @@ final class CloudCompositionTests: XCTestCase {
         let generation = try XCTUnwrap(root["generationConfig"] as? [String:Any])
         let format = try XCTUnwrap(generation["responseFormat"] as? [String:Any])
         let text = try XCTUnwrap(format["text"] as? [String:Any])
-        // v1beta TextResponseFormat.mimeType is an enum, not an HTTP MIME string.
         XCTAssertEqual(text["mimeType"] as? String,"APPLICATION_JSON")
         let schema = try XCTUnwrap(text["schema"] as? [String:Any])
         XCTAssertEqual(schema["type"] as? String,"object")

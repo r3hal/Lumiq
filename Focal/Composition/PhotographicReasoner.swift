@@ -1,6 +1,5 @@
 import Foundation
 
-/// Support is a conservative engineering score, not a calibrated probability.
 struct RecommendationSupport: Codable, Sendable {
     var detection: Double
     var measurement: Double
@@ -13,7 +12,7 @@ struct RecommendationSupport: Codable, Sendable {
 }
 struct PhotographicCandidate {
     var guidance: FeasibleGuidance
-    var priority: Int // Visibility > severe light/alignment > small composition refinements.
+    var priority: Int
     var expectedGain: Double
     var support: RecommendationSupport
     var evidence: String

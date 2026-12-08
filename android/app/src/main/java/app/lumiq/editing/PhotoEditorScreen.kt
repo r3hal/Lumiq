@@ -79,13 +79,8 @@ import java.util.Locale
 
 private enum class Tool(val title: String) { Looks("Looks"), Adjust("Adjust"), Effects("Effects") }
 
-/** One step in the editor's undo history. */
 private data class EditState(val recipe: EditRecipe = EditRecipe(), val look: Look = Look.Original)
 
-/**
- * Capture review and editor: the photo, a tab bar (Looks · Adjust · Effects), the tool, and a bottom row
- * with Delete (Cancel when editing from the library), undo/redo and Save. Non-destructive until saved.
- */
 @Composable
 fun PhotoEditorScreen(app: AppState, file: File, captureReview: Boolean, onClose: () -> Unit) {
     val scope = rememberCoroutineScope()
@@ -107,7 +102,6 @@ fun PhotoEditorScreen(app: AppState, file: File, captureReview: Boolean, onClose
     }
     val edited = recipe != EditRecipe()
 
-    /** Records the current state as an undo step (after a look, a finished slider drag or a rotation). */
     fun commit() {
         if (history.getOrNull(position) == state) return
         while (history.size > position + 1) history.removeAt(history.lastIndex)
@@ -120,7 +114,7 @@ fun PhotoEditorScreen(app: AppState, file: File, captureReview: Boolean, onClose
 
     fun save(asCopy: Boolean) {
         if (saving) return
-        if (!edited) { onClose(); return } // Nothing changed: the photo is already in the library.
+        if (!edited) { onClose(); return }
         saving = true
         scope.launch {
             withContext(Dispatchers.IO) {
@@ -137,7 +131,6 @@ fun PhotoEditorScreen(app: AppState, file: File, captureReview: Boolean, onClose
     }
 
     Column(Modifier.fillMaxSize().background(Palette.ink).statusBarsPadding().navigationBarsPadding()) {
-        // The photo.
         Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), contentAlignment = Alignment.Center) {
             val p = preview
             if (p != null) {
@@ -155,7 +148,6 @@ fun PhotoEditorScreen(app: AppState, file: File, captureReview: Boolean, onClose
                 } }
             }
         }
-        // Tab bar.
         Row(
             Modifier.align(Alignment.CenterHorizontally).padding(vertical = 6.dp).clip(RoundedCornerShape(50)).background(Palette.panel)
                 .border(1.dp, Palette.stroke, RoundedCornerShape(50)).padding(4.dp),
@@ -171,7 +163,6 @@ fun PhotoEditorScreen(app: AppState, file: File, captureReview: Boolean, onClose
                 )
             }
         }
-        // The tool.
         Box(Modifier.fillMaxWidth().height(150.dp), contentAlignment = Alignment.Center) {
             when (tool) {
                 Tool.Looks -> LookStrip(source, state.look) { chosen ->
@@ -208,7 +199,6 @@ fun PhotoEditorScreen(app: AppState, file: File, captureReview: Boolean, onClose
                 }
             }
         }
-        // Delete/Cancel · undo/redo · Save.
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             if (captureReview) SecondaryButton("Delete", { confirmDelete = true }) else SecondaryButton("Cancel", onClose)
             Spacer(Modifier.weight(1f))
@@ -267,10 +257,6 @@ private fun SliderPanel(items: List<Adj>, onDone: () -> Unit) {
     }
 }
 
-/**
- * Looks carousel: the look in the middle is the chosen one, so scrolling previews each look on the photo
- * as it passes the center. Tapping a look scrolls it to the middle.
- */
 @Composable
 private fun LookStrip(source: Bitmap?, selected: Look, onSelect: (Look) -> Unit) {
     val thumb = remember(source) { source?.let { Bitmap.createScaledBitmap(it, 120, (120f * it.height / it.width).toInt().coerceAtLeast(1), true) } }
@@ -290,7 +276,6 @@ private fun LookStrip(source: Bitmap?, selected: Look, onSelect: (Look) -> Unit)
             }
         }
     }
-    // Reset (or any outside change) brings the chosen look back to the middle.
     LaunchedEffect(selected) {
         val index = looks.indexOf(selected)
         if (!state.isScrollInProgress && centeredIndex(state) != index) state.animateScrollToItem(index)
@@ -330,7 +315,6 @@ private fun LookStrip(source: Bitmap?, selected: Look, onSelect: (Look) -> Unit)
     }
 }
 
-/** Index of the item whose center is closest to the middle of the strip. */
 private fun centeredIndex(state: LazyListState): Int? {
     val info = state.layoutInfo
     val center = (info.viewportStartOffset + info.viewportEndOffset) / 2

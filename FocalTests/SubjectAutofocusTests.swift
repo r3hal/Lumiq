@@ -1,9 +1,6 @@
 import XCTest
 @testable import Focal
 
-/// Exercises the actual focus policy and existing framing/geometry models.
-/// No simulated lens is used; optical focus and Apple coordinate conversion
-/// still require an iPhone and an iOS build.
 final class SubjectAutofocusTests: XCTestCase {
     private let body = CGRect(x:0.3,y:0.2,width:0.4,height:0.6)
     private func step(_ af:inout SubjectAutofocus,_ time:Double,bounds:CGRect? = nil,selected:String? = "chosen",observed:String? = "chosen",
@@ -34,7 +31,7 @@ final class SubjectAutofocusTests: XCTestCase {
         let closer = CGRect(x:0.2,y:0.1,width:0.6,height:0.8)
         let u = step(&af,0.3,bounds:closer)
         XCTAssertEqual(u,.maintain(identity:"chosen",observedAt:0.3))
-        XCTAssertEqual(af.identity,"chosen") // Continuous AF does the depth adjustment, not this policy.
+        XCTAssertEqual(af.identity,"chosen")
     }
     func testRecedingSubjectRetainsCAFAndPeriodicallyAuditsUnchangedPoint() throws {
         var af = SubjectAutofocus(); _ = step(&af,0)
@@ -117,7 +114,6 @@ final class SubjectAutofocusTests: XCTestCase {
     }
     func testFramingTimeoutDoesNotDisableSubjectAutofocus() throws {
         var af = SubjectAutofocus(); _ = step(&af,0)
-        // The autofocus contract deliberately has no zoom-armed/stability gate.
         let t = try target(step(&af,8,selected:"chosen",observed:"chosen"))
         XCTAssertEqual(t.identity,"chosen"); XCTAssertNotNil(af.lastReliableAt)
     }
@@ -160,7 +156,7 @@ final class SubjectAutofocusTests: XCTestCase {
         for i in 0...100 {
             if case .target = step(&af,Double(i)*0.1) { commands += 1 }
         }
-        XCTAssertLessThanOrEqual(commands,11) // Native adapter additionally skips unchanged CAF/POI writes.
+        XCTAssertLessThanOrEqual(commands,11)
     }
     func testAspectFillAndMirroredVisionCoordinatesIdentifySamePhysicalSubject() throws {
         let vision = CGRect(x:0.5,y:0.3,width:0.15,height:0.25)
@@ -171,7 +167,6 @@ final class SubjectAutofocusTests: XCTestCase {
             let image = projection.imagePoint(t.point)
             XCTAssertEqual(image.x,vision.midX,accuracy:0.001); XCTAssertEqual(image.y,1-vision.midY,accuracy:0.001)
         }
-        // The remaining sensor conversion uses the real preview layer, not this test.
     }
     func testInvalidAndStaleObservationsNeverProduceAFCommands() {
         var af = SubjectAutofocus()

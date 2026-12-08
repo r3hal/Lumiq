@@ -27,7 +27,6 @@ enum BackupHash {
     }
 }
 
-/// Used exclusively on the backup actor, not the camera/main queue.
 struct BackupDiskStore {
     let root:URL
     let originals:URL

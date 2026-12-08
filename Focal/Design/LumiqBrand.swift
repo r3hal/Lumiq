@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// Lumiq logo system: Ink #15151D, Porcelain #F6F5FA, Iris #6551D8, Soft Iris #AEA2FF.
 enum Brand {
     static let ink = Color(red:0x15/255.0,green:0x15/255.0,blue:0x1D/255.0)
     static let porcelain = Color(red:0xF6/255.0,green:0xF5/255.0,blue:0xFA/255.0)
@@ -8,13 +7,11 @@ enum Brand {
     static let softIris = Color(red:0xAE/255.0,green:0xA2/255.0,blue:0xFF/255.0)
 }
 
-/// Geometry is drawn in a 135×135 design box (same as the icon artwork).
 private func designTransform(_ rect:CGRect) -> CGAffineTransform {
     let s = min(rect.width,rect.height)/135
     return CGAffineTransform(translationX:rect.midX-67.5*s,y:rect.midY-67.5*s).scaledBy(x:s,y:s)
 }
 
-/// The two viewfinder corners of the mark.
 struct LumiqBrackets: Shape {
     var weight: CGFloat = 14
     func path(in rect:CGRect) -> Path {
@@ -29,7 +26,6 @@ struct LumiqBrackets: Shape {
     }
 }
 
-/// The four-point spark of the mark.
 struct LumiqSpark: Shape {
     func path(in rect:CGRect) -> Path {
         var p = Path()
@@ -57,7 +53,6 @@ struct LumiqMark: View {
     }
 }
 
-/// Mark + "Lumiq" wordmark, as in the primary logo.
 struct LumiqLogo: View {
     var height: CGFloat = 24
     var textColor: Color = Brand.porcelain
@@ -71,8 +66,6 @@ struct LumiqLogo: View {
     }
 }
 
-/// Shown when the app opens. Starts exactly like the static launch screen
-/// (mark centered on Ink) so there is no visible jump, then reveals the name.
 struct LumiqSplashView: View {
     @State private var revealed = false
     @State private var sparkle = false
@@ -89,7 +82,7 @@ struct LumiqSplashView: View {
                 Text("Lumiq").font(.system(size:40,weight:.medium)).tracking(-0.5).foregroundStyle(Brand.porcelain)
                     .opacity(revealed ? 1 : 0).offset(y:revealed ? 0 : 8)
             }
-            .offset(y:revealed ? 0 : 35) // Keeps the mark at the launch-screen center until the name appears.
+            .offset(y:revealed ? 0 : 35)
         }
         .ignoresSafeArea()
         .onAppear {

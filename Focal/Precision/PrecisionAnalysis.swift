@@ -49,7 +49,6 @@ enum PrecisionAnalyzer {
             for x in 1..<width-1 {
                 let p = y*width+x, value = luma[p], i = p*4
                 if highlights && value >= 0.98 && (x+y)%12 < 6 {
-                    // Premultiplied amber RGBA, alpha 180.
                     zebra?[i] = 167; zebra?[i+1] = 143; zebra?[i+2] = 73; zebra?[i+3] = 180
                 }
                 let dx = abs(luma[p+1]-luma[p-1]), dy = abs(luma[p+width]-luma[p-width])

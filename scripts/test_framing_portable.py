@@ -16,7 +16,6 @@ def declaration(path,name):
  text=source(path); match=re.search(r'^(?:struct|enum) '+re.escape(name)+r'\b',text,re.M)
  if not match:raise ValueError(name)
  start=match.start();brace=text.index('{',start);depth=1;i=brace+1
- # These data declarations have balanced interpolation; preserve exact source.
  while depth:
   if text[i]=='{':depth+=1
   elif text[i]=='}':depth-=1
@@ -49,8 +48,6 @@ if not args.baseline:
  (app/'CameraViewportLayout.swift').write_text('import Foundation\n'+declaration('Focal/Camera/CameraGuidanceCard.swift','CameraViewportLayout'))
  (app/'GuidancePresentationStabilizer.swift').write_text('import Foundation\n'+declaration('Focal/Camera/CameraGuidanceCard.swift','GuidancePresentationStabilizer'))
  (app/'PhotoAspect.swift').write_text('import Foundation\n'+declaration('Focal/App/CameraSettings.swift','PhotoAspect'))
- # Run the native design-state assertions unchanged. Only the Vision-backed
- # tracker method and separate Apple-observable persistence class are excluded.
  design=source('FocalTests/CameraDesignStateTests.swift').split('\n@MainActor\n')[0]
  start=design.index('    func testTrackerConfiguresActualFeatureOptionsAndClearsPreviousSelection()')
  brace=design.index('{',start);depth=1;end=brace+1
@@ -67,15 +64,11 @@ if not args.baseline:
  shutil.copyfile(ROOT/'FocalTests/ShotCaptureSessionTests.swift',tests/'ShotCaptureSessionTests.swift')
  shutil.copyfile(ROOT/'FocalTests/OutdoorGuidanceTests.swift',tests/'OutdoorGuidanceTests.swift')
  shutil.copyfile(ROOT/'FocalTests/PreviewFramePolicyTests.swift',tests/'PreviewFramePolicyTests.swift')
- # Admission/cadence/coalescing run unchanged. Only the Apple thermal adapter is
- # excluded on Linux, whose Foundation lacks ProcessInfo.ThermalState.
  preview=source('Focal/Composition/PreviewFramePolicy.swift')
  thermal=preview.index('    static func thermalInterval(')
  end=preview.index('\n}\n',thermal)
  (app/'PreviewFramePolicy.swift').write_text(preview[:thermal]+preview[end:])
 if not args.baseline:
- # Copy the original model and pure luma implementation verbatim, excluding its
- # CoreVideo/CoreImage/ImageIO adapters (not available on Linux).
  text=source('Focal/Composition/PhotoMeasurements.swift')
  text='import Foundation\n'+text[text.index('struct PhotoMeasurements'):text.index('    static func from(buffer:')]+"}\n"
  (app/'PhotoMeasurements.swift').write_text(text)
@@ -92,14 +85,12 @@ else:
  constant=re.search(r'    static let minimumImprovement = [0-9.]+',source('Focal/Composition/IntentCompositionSearch.swift')).group()
  parts.append('enum IntentCompositionSearch {\n'+constant+'\n}')
  (app/'SupportingDeclarations.swift').write_text('\n\n'.join(parts)+'\n')
-# Tests remain the same source used by Xcode; baseline runs only the video cases.
 for name in (['FramingVideoRegressionTests'] if args.baseline else ['FramingVideoRegressionTests','FramingProgressionTests','FramingPlannerTests','TargetRectangleDirectorTests','SceneCompositionPlannerTests']):
  shutil.copyfile(ROOT/'FocalTests'/f'{name}.swift',tests/f'{name}.swift')
 if not args.baseline:
  shutil.copyfile(ROOT/'FocalTests/AutomaticShotFramingTests.swift',tests/'AutomaticShotFramingTests.swift')
 if not args.baseline:
  shutil.copyfile(ROOT/'FocalTests/Intelligence30Tests.swift',tests/'Intelligence30Tests.swift')
- # Execute unchanged pure test bodies from the mixed Apple/platform files.
  for name in ['IntelligenceAcceptanceTests','Intelligence40Tests','GuidanceRefinementTests']:
   text=(ROOT/'FocalTests'/f'{name}.swift').read_text().split('#if DEBUG || FOCAL_EVALUATION')[0]
   text=text.replace('import UIKit\n','')

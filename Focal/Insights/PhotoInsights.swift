@@ -23,7 +23,6 @@ struct PhotoInsight: Sendable {
     var aestheticScore: Double? = nil
     var utilityImage: Bool? = nil
     var assessment: AssessmentMeasurements? = nil
-    /// Defined technical index, never an objective aesthetic/RAW quality rating.
     var previewHeadroomIndex:Double { 100*max(0,1-measurements.highlightFraction-measurements.shadowFraction) }
 }
 

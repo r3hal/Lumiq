@@ -1,6 +1,5 @@
 import Foundation
 
-// Cloud output is a proposal. It has no READY, focus or capture capability.
 enum CloudTechnique: String, Codable, CaseIterable {
     case ruleOfThirds, centered, leadingLines, symmetry, negativeSpace, depthFraming, landscapeLayers, forestPath
     var local: CompositionTechnique {
@@ -111,7 +110,7 @@ struct CloudLocalEvidence {
     var confidence: Double
     var zoom: Double
     var minimumZoom: Double
-    var maximumZoom: Double // Already capped by the local detail/device budget.
+    var maximumZoom: Double
     var previewAspect: Double
     var scene: SceneCompositionEvidence?
     var rollReliable: Bool
@@ -129,8 +128,6 @@ protocol CloudCompositionService {
     func scan(_ capture:CloudScanCapture) async throws -> CloudCompositionResult
 }
 
-/// Main/analysis-queue crossing guard. Context invalidation also cancels transport
-/// in the UI, but correctness never depends on cooperative cancellation.
 final class CloudScanRequestGate: @unchecked Sendable {
     private let lock = NSLock()
     private var request: UUID?
@@ -206,7 +203,7 @@ struct CloudCompositionLock {
             option.zoomScale = max(1,initialZoom*measuredMotorOption.zoomScale/max(0.01,zoom))
             option.isCurrentFrame = option.zoomScale <= 1.12
         }
-        if isWholeScene { option.sceneAnchor = .init(x:0.5,y:0.5) } // Full-frame center, never a claimed path/object detector.
+        if isWholeScene { option.sceneAnchor = .init(x:0.5,y:0.5) }
         return .init(selected:option,alternatives:[],subjectLabel:subjectLabel,timestamp:time,id:id)
     }
 }
@@ -236,8 +233,6 @@ enum CloudCompositionMatcher {
             let placed = CGRect(x:target.x-Double(bounds.width)/2,y:target.y-Double(bounds.height)/2,width:bounds.width,height:bounds.height)
             guard CGRect(x:0.025,y:0.025,width:0.95,height:0.95).contains(placed) else { throw CloudCompositionError.impossiblePlan }
         } else {
-            // A model-described path/line is not a local detector. Wide advice
-            // can retain the current view; unsupported pan/zoom anchors fail closed.
             guard old.bounds == nil, live.bounds == nil, result.localSubjectID == nil,
                   result.primarySubjectDescription == "Whole scene", result.normalizedTargetPosition.local.distance(to:.init(x:0.5,y:0.5)) < 0.001,
                   result.recommendedZoomRange.minimum <= live.zoom, live.scene?.isFresh(at:time) == true,

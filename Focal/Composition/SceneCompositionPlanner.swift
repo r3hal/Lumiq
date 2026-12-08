@@ -1,7 +1,7 @@
 import Foundation
 
 struct CompositionContextSubject {
-    var bounds: CGRect // Visible preview, origin at top left.
+    var bounds: CGRect
     var label: String
     var confidence: Double
 }
@@ -9,8 +9,8 @@ struct CompositionContextSubject {
 struct CompositionOption {
     var technique: CompositionTechnique
     var target: UnitPoint2D
-    var crop: CGRect // An evaluated region INSIDE the observed preview.
-    var score: Double // Relative heuristic ranking, not an aesthetic probability.
+    var crop: CGRect
+    var score: Double
     var explanation: String
     var zoomScale: Double
     var measuredImprovement: Double = 0
@@ -30,8 +30,6 @@ struct SceneCompositionPlan {
     var permitsZoom: Bool { !selected.isCurrentFrame && selected.measuredImprovement >= IntentCompositionSearch.minimumImprovement && selected.zoomScale > 1.12 && [CompositionTechnique.centered,.fillFrame,.simplicity,.contrast,.thirds,.goldenRatio].contains(selected.technique) }
     var zoomAlignmentTarget: UnitPoint2D {
         guard permitsZoom, selected.zoomScale.isFinite else { return target }
-        // Sensor zoom expands from the center. Pan to this pre-zoom point so
-        // the real subject lands on the selected mark after the lens ramp.
         return UnitPoint2D(x: 0.5+(target.x-0.5)/selected.zoomScale, y: 0.5+(target.y-0.5)/selected.zoomScale)
     }
     var summary: String { "\(selected.technique.rawValue) · \(selected.explanation)" }
@@ -41,9 +39,6 @@ struct SceneCompositionPlan {
     }
 }
 
-/// Compare candidate crops/layouts, retain subject/context, then debounce the
-/// recommendation. This is a transparent local planner, not a trained aesthetic
-/// model and not a claim to see the greatest photograph outside the live view.
 struct SceneCompositionPlanner {
     private(set) var plan: SceneCompositionPlan?
     private var outdoor = OutdoorCompositionPlanner()
@@ -76,8 +71,6 @@ struct SceneCompositionPlanner {
             plan = result; return result
         }
         guard let subject, Self.valid(subject), confidence >= 0.55 else {
-            // Return no plan/box during loss; preserve the choice only for a
-            // short tracker recovery, never across a different subject.
             if lastSeen.map({ timestamp < $0 || timestamp-$0 > 0.6 }) ?? true { reset() }
             return nil
         }
@@ -117,8 +110,6 @@ struct SceneCompositionPlanner {
            let current = options.first(where: { $0.isCurrentFrame }) {
             chosen = current; pending = nil
         } else if alternativeRequested, let old = plan, let index = options.firstIndex(where:{$0.technique == old.selected.technique}), options.count > 1 {
-            // Ranked object crops can contain several versions of one rule.
-            // Prefer a genuinely different supported layout on explicit request.
             chosen = options.dropFirst(index+1).first{$0.technique != old.selected.technique}
                 ?? options.first{$0.technique != old.selected.technique} ?? best
             forcedTechnique = chosen.technique; forcedUntil = timestamp+4
@@ -146,8 +137,6 @@ struct SceneCompositionPlanner {
     private func retainingTarget(_ option: CompositionOption, from old: SceneCompositionPlan, subject: CGRect) -> CompositionOption {
         var retained = option
         if option.isCurrentFrame { return option }
-        // Retain the chosen side/corner through ordinary panning. Adjust only
-        // if a larger subject would cross an edge at that target.
         retained.target = Self.safeTarget(old.target,subject:subject)
         return retained
     }
@@ -162,7 +151,6 @@ struct SceneCompositionPlanner {
         let group = context + [CompositionContextSubject(bounds:subject,label:"Selected",confidence:1)]
         let hasGroup = context.count > 0
         let enclosing = protectedFrames(enclosingFrames,subject:subject)
-        // Exclude short subject contours from environment line evidence.
         let environmentLines = evidence.lines.filter { line in
             !subject.insetBy(dx:-0.03,dy:-0.03).contains(CGPoint(x:line.start.x,y:line.start.y))
                 && !subject.insetBy(dx:-0.03,dy:-0.03).contains(CGPoint(x:line.end.x,y:line.end.y))
@@ -182,7 +170,6 @@ struct SceneCompositionPlanner {
         add(.goldenRatio,golden,0.55,"gentle off-center placement")
         if evidence.symmetry > 0.72 { add(.symmetry,.init(x:0.5,y:0.5),0.62+evidence.symmetry*0.2,"align the mirrored scene") }
         if max(left.calm,right.calm) > 0.76 && subject.width*subject.height < 0.28 && !hasGroup {
-            // Subject to left preserves the observed calm RIGHT side.
             let x = right.calm >= left.calm ? 1.0/3 : 2.0/3
             add(.negativeSpace,.init(x:x,y:0.5),0.65+max(left.calm,right.calm)*0.12,"keep the calm space \(x < 0.5 ? "on the right" : "on the left")")
         }
@@ -218,13 +205,10 @@ struct SceneCompositionPlanner {
             let scales = canTighten ? Array(Set([1.0] + choices.filter { $0.isFinite && $0 >= 1 && $0 <= min(maximumScale,intent.maximumCropScale) })).sorted() : [1.0]
             var best: CompositionOption?
             for scale in scales {
-                // Physical phone zoom is centered. Score ONLY that observed
-                // crop; never score unknown scenery revealed by future panning.
                 let crop = CGRect(x:(1-1/scale)/2,y:(1-1/scale)/2,width:1/scale,height:1/scale)
                 guard TargetRectangleGeometry.contains(crop.insetBy(dx:0.025/scale,dy:0.025/scale),subject),
                       context.allSatisfy({ TargetRectangleGeometry.contains(crop,$0.bounds) }), enclosing.allSatisfy({ TargetRectangleGeometry.contains(crop,$0) }) else { continue }
                 let relative = CGRect(x:(subject.minX-crop.minX)/crop.width,y:(subject.minY-crop.minY)/crop.height,width:subject.width/crop.width,height:subject.height/crop.height)
-                // The whole subject must also fit at its intended final mark.
                 let safe = safeTarget(target,subject:relative)
                 guard safe.distance(to:target) < 0.001 else { continue }
                 let area = Double(relative.width*relative.height)
@@ -249,8 +233,6 @@ struct SceneCompositionPlanner {
         for index in ranked.indices {
             let option = ranked[index]
             let cropGain = measured.first(where: { $0.crop == option.crop && $0.mapsToCameraZoom })?.improvement ?? 0
-            // A target shift is justified only by an observed position issue.
-            // Existing comfortable off-center placement incurs no penalty.
             let shifted = subject.offsetBy(dx:option.target.x-Double(subject.midX),dy:option.target.y-Double(subject.midY))
             let shiftedFacts = CompositionAssessment.evaluate(bounds:shifted,confidence:1,label:label,intent:intent,stable:true,exposure:nil,evidence:nil,others:others)
             let targetGain = baseline.positionPenalty > 0 && SceneCompositionEvidence.full.contains(shifted)
@@ -278,8 +260,6 @@ struct SceneCompositionPlanner {
             }
         let directed = TargetRectangleSearch.options(subject:subject,label:label,intent:intent,evidence:evidence,others:others,
             scales:scales.filter { $0 <= maximumScale },anatomy:anatomy,enclosingFrames:enclosing)
-        // Compare whole planned photographs, rather than declaring every subject
-        // above a tiny visibility threshold to have optimal scale.
         let useful = (directed+improvements).sorted {
             if abs($0.measuredImprovement-$1.measuredImprovement) > 0.001 { return $0.measuredImprovement > $1.measuredImprovement }
             return $0.score > $1.score
@@ -287,8 +267,6 @@ struct SceneCompositionPlanner {
         return useful.isEmpty ? [keep]+ranked.sorted { $0.score > $1.score }
             : useful+[keep]+ranked.filter { $0.measuredImprovement < IntentCompositionSearch.minimumImprovement }.sorted { $0.score > $1.score }
     }
-    // Shared by environmental and target-rectangle planning so a tighter
-    // portrait cannot silently override observed compositional structure.
     static func protectedFrames(_ frames: [CGRect], subject: CGRect) -> [CGRect] {
         frames.filter { valid($0) && TargetRectangleGeometry.contains($0,subject)
             && $0.width*$0.height > subject.width*subject.height*1.7 }

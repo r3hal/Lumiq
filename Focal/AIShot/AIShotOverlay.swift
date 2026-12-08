@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// Viewfinder overlay for AI Shot: target box, center crosshair, label pill.
 struct AIShotOverlay: View {
     @ObservedObject var model: AIShotModel
 
@@ -9,7 +8,6 @@ struct AIShotOverlay: View {
             let size = geometry.size
             let center = CGPoint(x:size.width/2,y:size.height/2)
             ZStack {
-                // Thirds grid while AI Shot is active, as in Framed.
                 Path { path in
                     for k in 1...2 {
                         let x = size.width*CGFloat(k)/3, y = size.height*CGFloat(k)/3
@@ -65,7 +63,6 @@ struct AIShotOverlay: View {
     }
 }
 
-/// Instruction line under the viewfinder (replaces the classic guidance card).
 struct AIShotInstruction: View {
     @ObservedObject var model: AIShotModel
     var body: some View {
@@ -106,7 +103,6 @@ struct PlusMark: Shape {
     }
 }
 
-/// Four soft corner brackets that breathe while the AI looks at the scene.
 private struct FindingBrackets: View {
     @State private var pulse = false
     var body: some View {

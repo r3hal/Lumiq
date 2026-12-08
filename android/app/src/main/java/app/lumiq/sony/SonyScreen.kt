@@ -50,7 +50,6 @@ import app.lumiq.ui.SecondaryButton
 import app.lumiq.ui.SettingsSection
 import app.lumiq.ui.SheetHeader
 
-/** Connect a Sony over its DIRECT Wi-Fi, and use its exposure controls and autofocus. */
 @Composable
 fun SonyScreen(app: AppState, onClose: () -> Unit) {
     val sony = app.sony

@@ -1,7 +1,6 @@
 #if DEBUG || FOCAL_EVALUATION
 import Foundation
 
-// Frozen 2.3.2 recommendation stage; shared measured inputs, not a historical detector replay.
 enum BaselineReasoning30 {
     static func recommend(assessment: CompositionAssessment, reading: CompositionReading, intent: PhotographyIntent,
                           plan: SceneCompositionPlan?, rollReliable: Bool, previewAspect: Double,
@@ -30,11 +29,8 @@ enum BaselineReasoning30 {
                 return decision(.tighterCrop,"The evaluated tighter frame keeps the subject visible",assessment.sizePenalty)
             }
         }
-        // Texture, fur, bedding and low edge energy alone do not justify
-        // isolation, an angle change, a focus claim or anatomical clipping.
         return decision(.none,"Ready to shoot",0)
     }
-
 
     struct Memory {
         private var shown: FeasibleGuidance?
@@ -85,7 +81,6 @@ enum BaselineReasoning30 {
             if timestamp-shownAt >= 1.8, timestamp-pendingAt >= delay, pendingSamples >= 2 {
                 shown = decision; issueAtShown = decision.issue; shownAt = timestamp; pending = nil
             }
-            // A sudden crop reversal never continues the unsafe old crop advice.
             if cropReversal, shown?.action != decision.action {
                 return .init(action:.hold,text:"Hold this frame while guidance reassesses",confidence:decision.confidence,issue:0)
             }

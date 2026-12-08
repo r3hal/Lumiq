@@ -40,7 +40,6 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** Geometry is drawn in a 135×135 design box, exactly as the iPhone LumiqBrand.swift. */
 private fun bracketsPath(): Path = Path().apply {
     moveTo(72f, 7f); lineTo(24f, 7f)
     arcTo(Rect(7f, 7f, 41f, 41f), 270f, -90f, false)
@@ -62,7 +61,6 @@ private fun sparkPath(): Path = Path().apply {
 private val Brackets = bracketsPath()
 private val Spark = sparkPath()
 
-/** Draws the mark into the current draw scope. */
 fun DrawScope.drawLumiqMark(
     starColor: Color,
     bracketColor: Color,
@@ -92,7 +90,6 @@ fun LumiqMark(
     Canvas(modifier) { drawLumiqMark(starColor, bracketColor, weight) }
 }
 
-/** Mark + "Lumiq" wordmark, as in the primary logo. */
 @Composable
 fun LumiqLogo(height: Dp = 24.dp, textColor: Color = Brand.porcelain, starColor: Color = Brand.softIris) {
     Row(
@@ -105,10 +102,6 @@ fun LumiqLogo(height: Dp = 24.dp, textColor: Color = Brand.porcelain, starColor:
     }
 }
 
-/**
- * Shown when the app opens. Starts like the system launch screen (mark centered
- * on Ink) and then reveals the name, the same animation as on iPhone.
- */
 @Composable
 fun LumiqSplash(onFinished: () -> Unit) {
     val spark = remember { Animatable(0f) }

@@ -17,10 +17,6 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-/**
- * Line glyphs drawn in a 24-unit box, standing in for the SF Symbols used on
- * iPhone (bolt, photo, sliders, aperture, arrows…). No icon font is needed.
- */
 enum class Glyph { Bolt, BoltOff, BoltAuto, Photo, Sliders, Ellipsis, Aperture, Close, Rescan, Arrow, Check, Warning, Flip, Grid, Level, Sun, Share, Trash, Edit, Back, Chevron, Rotate, Key, Speaker, Eye, Info, Shield, Chat, Download, Disk, Tick, Undo, Redo }
 
 @Composable

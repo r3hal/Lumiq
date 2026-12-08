@@ -12,7 +12,6 @@ import org.junit.Assert.fail
 import org.junit.Test
 import java.util.Collections
 
-/** How AI Shot gets an answer quickly when Google is busy or slow, and whole-view picks. */
 class AIShotSpeedTest {
     private val plan = listOf("lite" to 6_000, "lite" to 6_000, "gemma" to 8_000, "lite" to 6_000)
 
@@ -32,7 +31,7 @@ class AIShotSpeedTest {
             }
         }
         assertEquals("answer from gemma #3", result)
-        assertTrue("took $ms ms", ms < 1_000) // Two fast "busy" answers, then success: no long waits.
+        assertTrue("took $ms ms", ms < 1_000)
     }
 
     @Test fun aSlowRequestGetsAParallelBackup() {
@@ -41,7 +40,7 @@ class AIShotSpeedTest {
             result = ModelRace.run(plan, hedgeMs = 300) { model, _ ->
                 if (Thread.currentThread().name.isNotEmpty() && model == "lite" && !backupStarted) {
                     backupStarted = true
-                    Thread.sleep(5_000) // The first request hangs.
+                    Thread.sleep(5_000)
                     "slow"
                 } else {
                     Thread.sleep(100)
@@ -93,7 +92,7 @@ class AIShotSpeedTest {
         assertTrue(AIShotModel.isWholeView(pick(NRect(0.0, 0.0, 1.0, 1.0), 1.0), zoom = 1.0))
         assertTrue(AIShotModel.isWholeView(pick(NRect(0.02, 0.0, 0.96, 0.95), 0.5), zoom = 0.5))
         assertFalse(AIShotModel.isWholeView(pick(NRect(0.3, 0.3, 0.4, 0.4), 2.5), zoom = 1.0))
-        assertFalse(AIShotModel.isWholeView(pick(NRect(0.0, 0.0, 1.0, 1.0), 2.0), zoom = 1.0)) // Still needs zooming in.
+        assertFalse(AIShotModel.isWholeView(pick(NRect(0.0, 0.0, 1.0, 1.0), 2.0), zoom = 1.0))
     }
 
     @Test fun groqAnswersAreParsedLikeGemini() {
@@ -113,8 +112,8 @@ class AIShotSpeedTest {
 
     @Test fun groqIsTheEarlyBackupInThePlan() {
         val models = app.lumiq.aishot.GEMINI_MODELS.map { it.first }
-        assertEquals("gemini-flash-lite-latest", models[0]) // Gemini first,
-        assertEquals(app.lumiq.aishot.GROQ_MODEL, models[1]) // Groq as the first backup.
+        assertEquals("gemini-flash-lite-latest", models[0])
+        assertEquals(app.lumiq.aishot.GROQ_MODEL, models[1])
         assertEquals(1, models.count { it == app.lumiq.aishot.GROQ_MODEL })
     }
 }

@@ -18,8 +18,6 @@ struct CompositionLine: Sendable {
     }
 }
 
-/// Bounded CPU analysis of actual visible pixels. No extra Vision inference,
-/// depth claims, fabricated objects, or changes to native preview resolution.
 struct SceneCompositionEvidence: Sendable {
     struct Region: Sendable {
         var edgeDensity = 0.0
@@ -124,8 +122,6 @@ struct SceneCompositionEvidence: Sendable {
         }.max { $0.support < $1.support }
     }
     private func periodicity() -> Double {
-        // Compare repeating bands against their actual variance; white walls
-        // and dense random noise cannot qualify just because they have edges.
         var best = 0.0
         for horizontal in [true,false] {
             let count = horizontal ? image.width : image.height
@@ -140,7 +136,6 @@ struct SceneCompositionEvidence: Sendable {
                 var error = 0.0
                 for i in lag..<count { error += pow(means[i]-means[i-lag],2) }
                 let similarity = 1-error/Double(count-lag)/(2*variance)
-                // Must differ midway through the period, not a monotone gradient.
                 var halfway = 0.0
                 for i in lag..<count { halfway += pow(means[i]-means[i-lag/2],2) }
                 if halfway/Double(count-lag) > variance { best = max(best,similarity) }
@@ -157,7 +152,6 @@ struct SceneCompositionEvidence: Sendable {
                 if hypot(dx,dy) > 0.22 { edges.append(.init(x:Double(x)/Double(image.width),y:Double(y)/Double(image.height))) }
             }
         }
-        // Subsample before voting. At most ~21k votes per admitted evidence sample.
         let stride = max(1,(edges.count+599)/600)
         let sampled = edges.enumerated().compactMap { $0.offset % stride == 0 ? $0.element : nil }
         guard sampled.count >= 12 else { return [] }

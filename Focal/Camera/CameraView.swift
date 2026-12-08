@@ -53,8 +53,6 @@ struct CameraView: View {
         Binding(get: { rawEnabled }, set: { settings.raw = $0 })
     }
 
-    // Opaque view boundaries keep SwiftUI's constraint solver from checking the
-    // layout, every observer and every presentation as one enormous expression.
     var body: some View {
         presentedCamera
             .sheet(isPresented:$showCloudScan) { CloudCompositionScanView(camera:camera) }
@@ -183,7 +181,7 @@ struct CameraView: View {
     }
 
     private func configureCamera() {
-        guard !visible else { return } // A cloud sheet must not reconfigure the camera on dismissal.
+        guard !visible else { return }
         visible = true
         camera.setPreviewPixelWidth(Double(UIScreen.main.bounds.width * UIScreen.main.scale))
         let analyzer = camera
@@ -346,7 +344,6 @@ struct CameraView: View {
                 .frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.topLeading)
             if aiShot.phase.isActive { AIShotOverlay(model:aiShot) } else { subjectOverlay }
             coachOverlay
-            // AI Shot on the Sony also recommends camera settings for what you are shooting.
             if source == .sony, aiShot.phase.isLocked, let advice = aiShot.suggestion?.advice {
                 SonyAdviceCard(advice:advice,sony:sonyAIShot)
                     .padding(.top,52).padding(.horizontal,16)
@@ -380,8 +377,6 @@ struct CameraView: View {
         .animation(.easeInOut(duration: 0.2), value: captureStatus)
     }
 
-    /// Capture progress is shown whether or not AI guidance is on, and never
-    /// replaces the live guidance line while a photo is being saved.
     private var captureStatus: String? {
         if !seriesProgress.isEmpty { return seriesProgress }
         return saved ? "Saved to your library" : nil
@@ -690,8 +685,6 @@ struct CameraView: View {
         }.buttonStyle(CameraPressStyle()).disabled(!canShoot).opacity(canShoot || saving ? 1 : 0.4).accessibilityLabel("Take photo")
     }
 
-    /// ✦ = AI Shot (one tap, like Framed). Until the shot is Ready: ✕ cancels.
-    /// At Ready (or after an error): ↻ finds a new one. Long press for more.
     private var guidanceButton: some View {
         Button(action:aiShotTapped) {
             VStack(spacing:4) {

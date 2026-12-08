@@ -26,7 +26,6 @@ struct ManualCameraState: Equatable {
     }
 }
 
-/// Values below come from the active device, never guessed capabilities.
 struct CameraControlSnapshot: Equatable {
     var mode: CameraControlMode = .auto
     var iso: Double?

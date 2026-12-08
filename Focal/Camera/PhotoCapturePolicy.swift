@@ -2,8 +2,6 @@ import Foundation
 
 enum RAWPhotoKind: Equatable { case bayer, appleProRAW }
 
-/// Pixel identifiers are supplied by AVCapturePhotoOutput, never inferred from
-/// the iPhone model or the selected zoom stop.
 struct RAWPhotoFormat: Equatable {
     let pixelFormat: UInt32
     let kind: RAWPhotoKind
@@ -18,8 +16,6 @@ struct PhotoCaptureCapabilities: Equatable {
     var supportsRAW: Bool { preferredRAW != nil }
     var supportsProRAW: Bool { rawFormats.contains { $0.kind == .appleProRAW } }
 
-    /// Preview optimization must not remove a still-photo capability that was
-    /// actually advertised by the committed .photo configuration.
     func preservesRAW(of photoConfiguration: Self) -> Bool {
         (!photoConfiguration.supportsRAW || supportsRAW)
             && (!photoConfiguration.supportsProRAW || supportsProRAW)

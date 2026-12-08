@@ -33,7 +33,6 @@ class AIShotLogicTest {
     }
 
     @Test fun handZoomedSonyStillGetsATighterCrop() {
-        // A Sony over Wi-Fi: the app cannot zoom (zoom 1, lens zoomed by hand), but the pick may be tighter.
         val sony = AIShotRequest(ByteArray(0), 1.5, 1.0, 1.0, 1.0 * AIShotModel.HAND_ZOOM_LIMIT, zoomsByHand = true)
         assertTrue(AIShotLogic.prompt(sony).contains("zooms by hand"))
         assertTrue(!AIShotLogic.prompt(request).contains("zooms by hand"))
@@ -79,7 +78,6 @@ class AIShotLogicTest {
         assertTrue(AIShotLogic.tryNextModel(AIShotLogic.errorFor(429)))
         assertTrue(AIShotLogic.tryNextModel(AIShotLogic.errorFor(400)))
         assertTrue(!AIShotLogic.tryNextModel(AIShotLogic.errorFor(403)))
-        // The fast model goes first and is retried last.
         assertEquals("gemini-flash-lite-latest", app.lumiq.aishot.GEMINI_MODELS.first().first)
         assertEquals("gemini-flash-lite-latest", app.lumiq.aishot.GEMINI_MODELS.last().first)
     }
@@ -89,20 +87,20 @@ class AIShotLogicTest {
         val models = app.lumiq.aishot.GEMINI_MODELS
         cooldown.failed("gemini-flash-latest", now = 10.0)
         assertTrue(cooldown.plan(models, 20.0).none { it.first == "gemini-flash-latest" })
-        assertEquals(models, cooldown.plan(models, 131.0)) // Cooled down again after two minutes.
+        assertEquals(models, cooldown.plan(models, 131.0))
         cooldown.failed("gemini-flash-latest", 200.0)
         cooldown.succeeded("gemini-flash-latest")
         assertEquals(models, cooldown.plan(models, 201.0))
         for ((m, _) in models) cooldown.failed(m, 300.0)
-        assertEquals(models.take(1), cooldown.plan(models, 301.0)) // Never nothing to try.
+        assertEquals(models.take(1), cooldown.plan(models, 301.0))
         assertTrue(app.lumiq.aishot.ModelCooldown.coolsDown(AIShotLogic.errorFor(429)))
-        assertTrue(!app.lumiq.aishot.ModelCooldown.coolsDown(AIShotLogic.errorFor(503))) // Busy is retried, not skipped.
+        assertTrue(!app.lumiq.aishot.ModelCooldown.coolsDown(AIShotLogic.errorFor(503)))
         assertTrue(!app.lumiq.aishot.ModelCooldown.coolsDown(AIShotLogic.errorFor(400)))
     }
 
     @Test fun modelAnswerWrappedInArrayIsAccepted() {
         val s = AIShotLogic.parseModelJson("""[{"subject":"boat","box_2d":[500,0,645,1000]}]""", request, "gemma")
-        assertEquals(1.0, s.frame.width, 1e-9) // 1000 wide → full frame
+        assertEquals(1.0, s.frame.width, 1e-9)
     }
 
     @Test fun geminiThoughtsAreSkipped() {
@@ -125,7 +123,6 @@ class TemplateTrackerTest {
         val h = 213
         val random = Random(42)
         val base = Array(h + 40) { IntArray(w + 40) { random.nextInt(256) } }
-        // Smooth the noise so it looks like real texture.
         val data = ByteArray(w * h)
         for (y in 0 until h) for (x in 0 until w) {
             val sx = x + 20 - shiftX

@@ -71,8 +71,6 @@ private final class BackupFixture {
         try FileManager.default.createDirectory(at:originals,withIntermediateDirectories:true)
         disk = .init(root:directory.appendingPathComponent("Queue"),originals:originals)
         engine = .init(disk:disk,api:.init(http:http,credentials:credentials),transfers:transfers)
-        // Retain files until the actor has revoked its generation. Deferred pump
-        // tasks must not hash after fixture deletion or process/OpenSSL teardown.
         testCase.addTeardownBlock { [self] in
             try? await engine.enable(false)
             await transfers.cancelAll()
@@ -132,7 +130,7 @@ final class PhotoBackupTests:XCTestCase {
             try await Task.sleep(nanoseconds:2_000_000)
         }
         let failed = await f.engine.snapshot();XCTAssertTrue(failed.jobs.allSatisfy{$0.state == .failed && $0.problem == .offline})
-        await f.engine.retryFailed() // An unsuccessful user retry can set a connection-level warning.
+        await f.engine.retryFailed()
         let offline = await f.engine.summary();XCTAssertEqual(offline.problem,.offline)
         await f.http.setFailure(nil);await f.engine.networkRestored()
         let transfer = await f.transfers.latest();XCTAssertNotNil(transfer)
@@ -214,9 +212,9 @@ final class PhotoBackupTests:XCTestCase {
     }
     func testRevokedCredentialPausesWholeQueueAcrossRestart() async throws {
         let f = try BackupFixture(testCase:self);try await f.start();await f.http.setStatus(401);try await f.enable(f.capture())
-        await f.engine.enroll(try f.capture()) // New captures must not clear an authorization pause.
+        await f.engine.enroll(try f.capture())
         for _ in 0..<10 { await f.engine.pump(now:Date().addingTimeInterval(3600)) }
-        await f.engine.networkRestored() // Reachability is not authorization.
+        await f.engine.networkRestored()
         let count = await f.http.count();XCTAssertEqual(count,1)
         let restarted = BackupEngine(disk:f.disk,api:.init(http:f.http,credentials:f.credentials),transfers:f.transfers)
         addTeardownBlock { try? await restarted.enable(false) }
@@ -297,8 +295,6 @@ final class PhotoBackupTests:XCTestCase {
         let first = await f.transfers.latest()!
         _ = try await f.http.setRecord(id:first.resourceID,state:"uploading",offset:BackupQueue.chunkBytes)
         await f.engine.completed(tag:first.tag,result:nil,problem:.offline)
-        // The queue may use the retry delay to upload this capture's metadata.
-        // A single active transfer must finish before the original can resume.
         var resumed:BackupTransfer?
         var acknowledged = Set<String>()
         for _ in 0..<100 {

@@ -1,7 +1,6 @@
 import XCTest
 @testable import Focal
 
-/// Deterministic observations, not measurements from an iPhone or a scene model.
 final class FocalIntegrationTests:XCTestCase {
     private func evidence(_ time:Double,bright:Bool = false) throws -> SceneCompositionEvidence {
         let pixels = (0..<32*32).map { i -> SubjectImageEvidence.Pixel in
@@ -48,7 +47,6 @@ final class FocalIntegrationTests:XCTestCase {
         let next = try XCTUnwrap(planner.update(subject:smaller,confidence:0.95,label:"Chair",evidence:evidence(0.2),timestamp:0.2,
             maximumScale:3,freeze:true,availableScales:[1,1.5,2,3],trackingReference:"chair-A"))
         XCTAssertTrue(next.selected.isCurrentFrame); XCTAssertEqual(next.id,first.id)
-        // Retaining a candidate is not retaining READY; measurement gates remain.
         let weak = CompositionAssessment(confidence:0.3)
         XCTAssertFalse(ShotReadiness.measuredCurrentFrame(plan:next,assessment:weak,label:"Chair",timestamp:0.2,stable:true))
     }

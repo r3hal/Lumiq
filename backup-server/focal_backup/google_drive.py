@@ -16,12 +16,10 @@ from .store import Store, Problem, digest, TARGET_FOLDER_ID
 DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file"
 FOLDER_MIME = "application/vnd.google-apps.folder"
 
-
 class GoogleFailure(Exception):
     def __init__(self, code: str, retry_after: float = 0):
         super().__init__(code)
         self.code, self.retry_after = code, min(86400, max(0, retry_after))
-
 
 class GoogleHTTP:
     """Fixed Google origins, bounded metadata, no cookies/redirects or logging."""
@@ -54,7 +52,6 @@ class GoogleHTTP:
                     return response.status_code, dict(response.headers), value
         except (httpx.HTTPError, OSError):
             raise GoogleFailure("google_temporary") from None
-
 
 class OwnerGoogleAuthorization:
     def __init__(self, store: Store, http=None):
@@ -100,7 +97,7 @@ class OwnerGoogleAuthorization:
             row = db.execute("SELECT * FROM oauth_states WHERE hash=?", (digest(state),)).fetchone()
             if not row or row["expires"] < time.time() or not secrets.compare_digest(row["cookie_hash"], digest(cookie)):
                 raise Problem("invalid_oauth_state", 400)
-            db.execute("DELETE FROM oauth_states WHERE hash=?", (digest(state),))  # One-use state, before network.
+            db.execute("DELETE FROM oauth_states WHERE hash=?", (digest(state),))
         verifier = self.decrypt(row["verifier"])
         settings = self.store.settings
         async with self.lock:
@@ -121,7 +118,6 @@ class OwnerGoogleAuthorization:
             with self.store.transaction() as db:
                 previous = db.execute("SELECT value FROM config WHERE key='google_owner'").fetchone()
                 if previous and not secrets.compare_digest(previous[0], owner_hash):
-                    # Never redirect old device queues to another Google account.
                     raise Problem("different_google_owner", 409)
                 for key, value in {"google_owner": owner_hash, "google_tokens": self.encrypt(tokens), "google_status": "active"}.items():
                     db.execute("INSERT INTO config VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", (key, value))
@@ -157,7 +153,6 @@ class OwnerGoogleAuthorization:
                 raise GoogleFailure("google_temporary")
         self.store.set("google_status", "needs_authorization")
         self.store.set("google_tokens", "")
-
 
 class GoogleDrive:
     def __init__(self, authorization: OwnerGoogleAuthorization):
@@ -263,7 +258,6 @@ class GoogleDrive:
                 if not self.verified(current, row, md5):
                     raise GoogleFailure("integrity")
                 return row["drive_id"]
-        # Private appProperties remain a fallback after a restored older DB.
         found = await self.find("trashed=false and appProperties has { key='focalResource' and value='" + row["key"] + "' }")
         if len(found) > 1:
             raise GoogleFailure("integrity")
@@ -271,8 +265,6 @@ class GoogleDrive:
             current = await self.metadata(candidate["id"])
             if self.verified(current, row, md5):
                 return candidate["id"]
-            # Never silently duplicate/move an existing capture that was moved
-            # out of the destination or whose integrity can no longer be proven.
             raise GoogleFailure("folder_changed")
         if not row["drive_id"]:
             row["drive_id"] = await self.generate_id()
@@ -316,7 +308,6 @@ class GoogleDrive:
         with path.open("rb") as source:
             source.seek(offset)
             while offset < row["size"]:
-                # Re-check revocation between chunks; never transfer a new resource for a revoked device.
                 with self.store.transaction() as db:
                     active = db.execute("SELECT revoked FROM devices WHERE id=?", (row["device_id"],)).fetchone()
                 if not active or active[0]:
@@ -357,14 +348,12 @@ class GoogleDrive:
             raise GoogleFailure("invalid_google_response")
         return result
 
-
 async def worker_once(store: Store, drive):
     row = store.claim()
     if not row:
         return False
     try:
         file_id = await drive.upload(row)
-        # The adapter returns only after Drive ID, ownership marker, size and checksum checks.
         store.update_resource(row["key"], drive_id=file_id, state="complete", error=None, session=None, lease_until=0)
         (store.files / (row["key"] + ".bin")).unlink(missing_ok=True)
     except GoogleFailure as error:
@@ -382,7 +371,6 @@ async def worker_once(store: Store, drive):
     except OSError:
         store.update_resource(row["key"], state="failed", error="owner_storage", lease_until=0)
     except Exception:
-        # Malformed upstream data must not leave an endlessly reclaimed lease.
         attempt = row["attempts"] + 1
         store.update_resource(row["key"], state="failed" if attempt >= 8 else "pendingDrive", error="invalid_google_response",
                               attempts=min(attempt, 8), retry_at=time.time() + min(21600, 30 * 2**min(10, attempt-1)), lease_until=0)

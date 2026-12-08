@@ -1,7 +1,6 @@
 #if DEBUG || FOCAL_EVALUATION
 import Foundation
 
-// Frozen build 18 baseline, commit beaced8242f97531bb54812850c0cf8a11922632.
 struct BaselineGuidance21 {
     private var shown = GuidanceMessage()
     private var candidate = GuidanceMessage()
@@ -75,7 +74,6 @@ struct BaselineGuidance21 {
                 desired = GuidanceMessage(kind: .adjustment, text: advice)
             } else { desired = GuidanceMessage(kind:.steady,text:compositionPlan.map { "Hold steady · \($0.selected.technique.rawValue.lowercased())" } ?? (autoEnabled && phase == .settling && stable ? "Placement stable · preparing crop" : "Hold steady")) }
         }
-        // Loss and actual zoom transitions are immediate; movement text must persist.
         if desired.kind == .framing || shown.kind == .searching || desired.kind == .detected || (desired.kind == .steady && shown.kind == .detected) {
             shown = desired; candidate = desired; candidateSince = timestamp
         } else {
@@ -99,8 +97,6 @@ struct BaselineGuidance21 {
     }
 }
 
-// Snapshot entry point for image evaluation. This seeds only the legacy display
-// delay, not detector observations or real tracking/stability evidence.
 extension BaselineGuidance21 {
     static func settled(reading:CompositionReading,subject:String?,measurements:PhotoMeasurements?,plan:SceneCompositionPlan?,aspect:Double,scene:SubjectScene?) -> GuidanceMessage {
         var engine = Self()

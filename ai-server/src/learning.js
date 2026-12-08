@@ -1,12 +1,3 @@
-// AI Shot learning: anonymous shot results in, learned prompt guidance out.
-//
-// POST /v1/feedback  one shot result (no image, no personal data):
-//   { session, model, technique, subject, aiZoom, startZoom, crop, aspect,
-//     outcome: "taken" | "new_shot" | "cancelled" | "lost",
-//     reachedReady, secondsToReady, userZoom, app }
-// GET  /v1/guidance  -> { samples, guidance: ["…", …] }
-//   Short rules learned from everyone's results, which the app adds to the
-//   instructions it gives the AI. Rules appear only once there is enough data.
 
 export const OUTCOMES = ["taken", "new_shot", "cancelled", "lost"];
 export const TECHNIQUES = ["rule of thirds", "centered", "leading lines", "symmetry", "negative space", "framing", "fill the frame", "layers", "detail"];
@@ -26,7 +17,6 @@ function number(value, lo, hi) {
   return typeof value === "number" && Number.isFinite(value) && value >= lo && value <= hi ? value : null;
 }
 
-/** Validates one shot result; returns the row to store or null. */
 export function validateFeedback(body) {
   if (!body || typeof body !== "object") return null;
   if (typeof body.session !== "string" || !/^[A-Za-z0-9-]{8,40}$/.test(body.session)) return null;
@@ -57,11 +47,6 @@ const median = (values) => {
   return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
 };
 
-/**
- * Learns short prompt rules from stored results. "Taken" counts as a good pick; "new_shot" and
- * "cancelled" as bad picks ("lost" says nothing about the pick). Rates are smoothed so a few
- * results cannot produce a rule.
- */
 export function buildGuidance(rows) {
   const judged = rows.filter((r) => r.outcome !== "lost");
   if (judged.length < MIN_SAMPLES) return { samples: judged.length, guidance: [] };
@@ -70,7 +55,6 @@ export function buildGuidance(rows) {
   const smoothed = (list) => (list.filter(good).length + 2 * overall) / (list.length + 2);
   const rules = [];
 
-  // 1. Zoom: do people end up tighter or wider than the AI's suggestion?
   const ratios = judged.filter((r) => good(r) && r.user_zoom && r.ai_zoom).map((r) => r.user_zoom / r.ai_zoom);
   if (ratios.length >= 12) {
     const m = median(ratios);
@@ -78,7 +62,6 @@ export function buildGuidance(rows) {
     else if (m < 0.87) rules.push(`People usually zoom out from the suggestion: choose wider crops with more context.`);
   }
 
-  // 2. Techniques that are taken or skipped clearly more often than average.
   const techniques = [];
   for (const technique of TECHNIQUES) {
     const list = judged.filter((r) => r.technique === technique);
@@ -90,7 +73,6 @@ export function buildGuidance(rows) {
     else if (t.rate <= overall - 0.15) rules.push(`"${t.technique}" picks are often skipped; use them only when clearly best.`);
   }
 
-  // 3. Subjects people take or skip.
   const words = new Map();
   for (const r of judged) {
     for (const word of new Set(String(r.subject || "").split(" "))) {

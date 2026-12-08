@@ -13,12 +13,7 @@ import java.util.concurrent.TimeUnit
 
 data class SonyDiscoveredCamera(val host: String, val model: String, val descriptorUrl: String)
 
-/** The phone's Wi-Fi link: the network to send camera traffic over, and its IPv4 subnet. */
 data class SonyWifiLink(val network: Network, val address: Long, val prefixLength: Int) {
-    /**
-     * Opens camera connections on this Wi-Fi network. A camera's DIRECT Wi-Fi has no internet, so
-     * Android would otherwise send these requests over mobile data.
-     */
     val connector = SonyConnector { url -> network.openConnection(url) as HttpURLConnection }
 
     companion object {
@@ -40,7 +35,6 @@ data class SonyWifiLink(val network: Network, val address: Long, val prefixLengt
     }
 }
 
-/** Bounded unicast discovery on the actual Wi-Fi subnet: no fixed IP, no multicast, no SDK. */
 object SonyDiscovery {
     fun ipv4(a: Long) = "${(a shr 24) and 255}.${(a shr 16) and 255}.${(a shr 8) and 255}.${a and 255}"
 
@@ -51,7 +45,6 @@ object SonyDiscovery {
 
     fun mask(prefixLength: Int): Long = if (prefixLength <= 0) 0L else (0xffffffffL shl (32 - prefixLength)) and 0xffffffffL
 
-    /** Up to 64 likely camera addresses: the last used one, the start of the subnet and neighbours of the phone. */
     fun candidates(address: Long, mask: Long, previous: String? = null): List<String> {
         val inverse = mask.inv() and 0xffffffffL
         if (mask == 0L || inverse < 3 || (inverse and (inverse + 1)) != 0L || !SonyEndpoint.validHost(ipv4(address))) return emptyList()
@@ -85,7 +78,6 @@ object SonyDiscovery {
         return null
     }
 
-    /** Blocking; at most four probes at a time. */
     fun discover(link: SonyWifiLink, previous: String?): List<SonyDiscoveredCamera> {
         val hosts = candidates(link.address, mask(link.prefixLength), previous)
         if (hosts.isEmpty()) return emptyList()

@@ -1,7 +1,5 @@
 import Foundation
 
-/// A short-lived geometric projection of an actually observed face/head. This
-/// neither detects an eye nor introduces another subject tracker.
 struct TrackedFocusRegion {
     let identity: String
     let subject: CGRect
@@ -20,7 +18,7 @@ struct TrackedFocusRegion {
 
 struct SubjectFocusTarget: Equatable {
     let identity: String
-    let point: UnitPoint2D // Visible preview coordinates; AVFoundation converts to device coordinates.
+    let point: UnitPoint2D
     let region: CGRect
     let usesObservedHead: Bool
     let observedAt: TimeInterval
@@ -33,10 +31,7 @@ struct SubjectFocusTarget: Equatable {
     }
 }
 
-/// Focus-only smoothing/rate/loss policy. Identity and rectangles are supplied
-/// by the existing ShotPlan/Vision tracker; this cannot select another subject.
 struct SubjectAutofocus {
-    /// Selected-subject focus follows tracking intent, independently of zoom.
     static func permitted(guidance:Bool,tracking:Bool,iPhone:Bool,manualFocus:Bool) -> Bool {
         guidance && tracking && iPhone && !manualFocus
     }
@@ -82,13 +77,10 @@ struct SubjectAutofocus {
         if let filtered, filtered.distance(to:raw) < 0.2 {
             next = .init(x:filtered.x+(raw.x-filtered.x)*alpha,y:filtered.y+(raw.y-filtered.y)*alpha)
         } else { next = raw }
-        // Smoothing cannot leave the current head/body region and meter a background.
         let inset = region.insetBy(dx:region.width*0.1,dy:region.height*0.1)
         let point = UnitPoint2D(x:min(inset.maxX,max(inset.minX,next.x)),y:min(inset.maxY,max(inset.minY,next.y)))
         filtered = point; filterTime = now
         guard now-lastSentAt >= 0.2 else { return .maintain(identity:selectedIdentity,observedAt:observedAt) }
-        // A stationary subject still uses continuous AF for depth changes. The
-        // once-per-second refresh audits device mode; it need not lock/change it.
         guard lastSent == nil || lastSent!.distance(to:point) >= 0.008 || now-lastSentAt >= 1 else {
             return .maintain(identity:selectedIdentity,observedAt:observedAt)
         }
@@ -110,8 +102,6 @@ struct SubjectAutofocus {
     }
 }
 
-/// Reject delayed main-thread coordinate conversions after a new subject,
-/// source, device, manual-focus action or AI-off. It owns no tracking decisions.
 final class AutofocusRequestGate: @unchecked Sendable {
     private let lock = NSLock()
     private var revision = 0

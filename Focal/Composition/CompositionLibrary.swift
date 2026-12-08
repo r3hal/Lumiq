@@ -1,7 +1,5 @@
 import Foundation
 
-/// Shared by the planner and the photography guide. These are alternatives,
-/// not universal rules, and some require evidence the local model cannot infer.
 enum CompositionTechnique: String, CaseIterable, Identifiable {
     case thirds = "Rule of thirds", centered = "Centered", symmetry = "Symmetry"
     case goldenRatio = "Golden ratio", negativeSpace = "Negative space"

@@ -17,8 +17,6 @@ protocol BackupTransferTransport:Sendable {
     func cancelAll() async
 }
 
-/// One durable state machine for capture enrollment, resumable device uploads
-/// and owner-Drive receipt verification. It never imports or controls a camera.
 actor BackupEngine {
     private let disk:BackupDiskStore
     private let api:OwnerBackupAPI
@@ -58,7 +56,6 @@ actor BackupEngine {
     }
     func connect(_ destination:BackupDestination) async throws {
         guard usable,OwnerBackupURLs.validServer(destination.server) else { throw BackupProblem.configuration }
-        // Invalidate the persisted generation BEFORE cancelling asynchronous work.
         state.revision += 1;state.enabled = false;state.destination = destination;state.problem = nil;state.authorizationPaused = false
         for i in state.jobs.indices where state.jobs[i].state == .uploading || state.jobs[i].state == .preparing {
             state.jobs[i].state = .retry;state.jobs[i].operationID = nil;state.jobs[i].needsStatusProbe = true
@@ -106,7 +103,7 @@ actor BackupEngine {
     }
     static func resourceID(_ capture:UUID,_ role:BackupSource.Role) -> String { capture.uuidString.lowercased()+"-"+role.rawValue }
     func removeCapture(_ id:UUID) async {
-        removedCaptures.insert(id) // Reject a delayed post-save handoff after local deletion.
+        removedCaptures.insert(id)
         let affected = state.jobs.filter{$0.captureID == id}
         let hadActive = affected.contains{$0.state == .uploading}
         if hadActive {
@@ -127,8 +124,6 @@ actor BackupEngine {
         for capture in captures { enroll(capture) }
         await pump()
     }
-    /// A fresh network opportunity releases only connectivity failures, never
-    /// revoked grants, quota, integrity errors, or another destination's queue.
     func networkRestored() async {
         guard loaded,usable,let destination = state.destination else { return }
         var changed = false
@@ -171,7 +166,6 @@ actor BackupEngine {
         guard loaded,usable,state.enabled,state.authorizationPaused != true,let destination = state.destination else { return }
         if running { runAgain = true;return };running = true
         defer { running = false;if runAgain { runAgain = false;Task{await self.pump()} } }
-        // One file transfer at a time. Receipt polling cannot starve new captures.
         guard !state.jobs.contains(where:{$0.state == .uploading}) else { return }
         let candidates = state.jobs.indices.filter{state.eligible(state.jobs[$0],at:now)}
         guard let index = candidates.first(where:{state.jobs[$0].state != .verifying}) ?? candidates.first else { return }
@@ -204,7 +198,7 @@ actor BackupEngine {
             let request = try await api.uploadRequest(job,destination:destination,bytes:bytes)
             guard context(revision,destination:destination),state.jobs.contains(where:{$0.id == id}) else { disk.clean(id);return }
             let operation = UUID();job.state = .uploading;job.operationID = operation;job.problem = nil
-            try replace(job,revision:revision) // Durable intent exists before URLSession creation.
+            try replace(job,revision:revision)
             try await transfers.start(.init(resourceID:id,operationID:operation,revision:revision,request:request,file:chunk))
         } catch {
             guard revision == state.revision else { return }
@@ -246,8 +240,6 @@ actor BackupEngine {
     private func failClosed(_ destination:BackupDestination?) async {
         usable = false;state.enabled = false;state.problem = .storage;publish()
         await transfers.cancelAll()
-        // If opt-out cannot persist, destroy the credential too. An old on-disk
-        // enabled flag must not silently regain upload access after restart.
         if let destination { await api.credentials.remove(for:destination) }
     }
     private func context(_ revision:Int,destination:BackupDestination) -> Bool {
@@ -263,8 +255,6 @@ actor BackupEngine {
         if problem == .authorization || problem == .destinationMismatch { state.problem = problem;state.authorizationPaused = true }
         state.jobs[index].operationID = nil;state.jobs[index].problem = problem;state.jobs[index].needsStatusProbe = true
         state.jobs[index].attempts = min(BackupRetry.maximumAttempts,state.jobs[index].attempts + 1)
-        // Rate limits are durable deferrals, including a daily device budget.
-        // Bound the attempt counter and delay, not the lifetime of the backup.
         let retry = problem == .rateLimited || (BackupRetry.retryable(problem) && state.jobs[index].attempts < BackupRetry.maximumAttempts)
         state.jobs[index].state = retry ? .retry : .failed
         state.jobs[index].nextAttempt = now.addingTimeInterval(BackupRetry.delay(attempt:state.jobs[index].attempts,retryAfter:(error as? BackupWireFailure)?.retryAfter))

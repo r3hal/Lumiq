@@ -35,7 +35,6 @@ struct CompositionOverlay: View {
             }
             if guideEnabled, showDirection, let scenePlan, let anchor = scenePlan.selected.sceneAnchor,
                !OutdoorCompositionPlanner.aligned(scenePlan) {
-                // A measured scene feature, not a fabricated detected object box.
                 CameraPanLine(subject:anchor,target:scenePlan.target)
                     .stroke(Palette.yellow.opacity(0.85),style:StrokeStyle(lineWidth:1.5,dash:[5,5]))
                 Circle().stroke(Palette.yellow,lineWidth:1.5).frame(width:12,height:12)
@@ -68,7 +67,6 @@ struct CompositionOverlay: View {
     }
 }
 
-/// A distinct source rectangle for the planned photograph, not another detector box.
 private struct PlannedFrameOverlay: View {
     let rect: CGRect
     var body: some View {
@@ -129,8 +127,6 @@ private struct CameraPanArrow: Shape {
         let end = CGPoint(x: subject.x * rect.width, y: subject.y * rect.height)
         let dx = end.x - start.x, dy = end.y - start.y
         let length = max(1, hypot(dx, dy)), ux = dx / length, uy = dy / length
-        // Arrow points in the camera pan direction, not the opposite direction
-        // in which the subject moves across the screen.
         let tip = CGPoint(x: start.x + dx * 0.6, y: start.y + dy * 0.6)
         return Path { path in
             path.move(to: CGPoint(x: tip.x - ux * 8 - uy * 5, y: tip.y - uy * 8 + ux * 5))

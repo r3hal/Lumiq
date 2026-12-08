@@ -36,7 +36,6 @@ final class AutomaticGuidanceTests: XCTestCase {
         _ = update(&guide,reading(x:0.7),at:0)
         _ = update(&guide,reading(x:0.7),at:0.5)
         XCTAssertEqual(update(&guide,reading(x:0.7),at:1.2).text,"Move your phone right")
-        // A single noisy opposite observation must not flip the instruction.
         XCTAssertEqual(update(&guide,reading(x:0.3),at:1.4).action,.hold)
         _ = update(&guide,reading(x:0.3),at:1.6)
         XCTAssertNotEqual(update(&guide,reading(x:0.3),at:2.3).action,.panLeft)
@@ -93,7 +92,7 @@ final class AutomaticGuidanceTests: XCTestCase {
     func testAimInstructionStatesDirectionSecondAxisAndDistance() throws {
         var far = reading(x: 0.85, y: 0.52, state: .adjusting); far.alignmentTolerance = 0.05
         let horizontal = try XCTUnwrap(CompositionCue(reading: far, previewAspect: 0.75))
-        XCTAssertEqual(horizontal.aimInstruction, "Aim your phone right") // A small vertical residue is not a diagonal.
+        XCTAssertEqual(horizontal.aimInstruction, "Aim your phone right")
         XCTAssertEqual(horizontal.direction, "right")
         var diagonal = reading(x: 0.25, y: 0.25, state: .adjusting); diagonal.alignmentTolerance = 0.05
         XCTAssertEqual(try XCTUnwrap(CompositionCue(reading: diagonal, previewAspect: 0.75)).aimInstruction, "Aim your phone up & left")

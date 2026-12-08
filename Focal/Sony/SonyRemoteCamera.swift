@@ -27,7 +27,6 @@ final class SonyRemoteCamera: ObservableObject {
     private var pollRevision = 0
     private var refreshRequested = true
     var isConnected: Bool { state == .connected || state == .streaming }
-    // Background reads do not make the camera or its controls busy.
     var controlsBusy: Bool { isCapturing || isFocusing || !pendingSettings.isEmpty || controlState.captureBusy }
     var autofocusUnavailableReason: String? {
         guard isConnected else { return "Connect a Sony camera first." }
@@ -114,7 +113,7 @@ final class SonyRemoteCamera: ObservableObject {
                 var supported = try await Self.available(api)
                 if supported.contains("startRecMode") && !supported.contains("actTakePicture") {
                     do { _ = try await api.call("startRecMode") }
-                    catch let error as SonyAPIError where error.code == 5 { /* Mode may already be active while controls settle. */ }
+                    catch let error as SonyAPIError where error.code == 5 { }
                     try await Task.sleep(for:.milliseconds(350))
                     supported = try await Self.available(api)
                 }
@@ -126,8 +125,6 @@ final class SonyRemoteCamera: ObservableObject {
                         remote.supported = names; remote.supportComplete = !names.isEmpty
                     }
                 }
-                // Negotiate only a size the camera actually advertises. Older
-                // firmware without this API keeps its working default stream.
                 if supported.contains("setLiveviewSize") {
                     let query = supported.contains("getAvailableLiveviewSize") ? "getAvailableLiveviewSize" : "getSupportedLiveviewSize"
                     if supported.contains(query) {
@@ -184,7 +181,6 @@ final class SonyRemoteCamera: ObservableObject {
     private func openStream(_ url:URL,generation current:UUID) {
         lastFrame = ProcessInfo.processInfo.systemUptime
         let delegate = SonyStreamReceiver(onFrame: { [weak self] decoded in
-            // The receiver coalesces its main-thread handoff as well as decode.
             guard let self, current == self.generation else { return }
             self.previewFeed.display(decoded.image)
             if !self.hasFrame {
@@ -200,8 +196,6 @@ final class SonyRemoteCamera: ObservableObject {
                 self.lastFramePublication = self.lastFrame; self.frameCount = self.deliveredFrames
                 self.resolution = "\(decoded.image.width) × \(decoded.image.height)"
             }
-            // Reuse already-decoded native pixels. Analysis has independent
-            // one-in-flight admission and cannot delay the preview surface.
             if !self.isCapturing { self.onImage?(decoded.image) }
         }, onDiagnostics: { [weak self] detail, fps in
             Task { @MainActor in
@@ -272,7 +266,6 @@ final class SonyRemoteCamera: ObservableObject {
     }
     func refreshSettings() {
         guard isConnected,!isRefreshingSettings else { return }
-        // Coalesced by the existing monitor; never create a second read task.
         refreshRequested = true
     }
     private func interruptBackgroundRead() { pollRevision += 1; refreshRequested = true }
@@ -320,7 +313,6 @@ final class SonyRemoteCamera: ObservableObject {
                             publish(next,cause:"snapshot.readback")
                             policy.snapshotRead(at:ProcessInfo.processInfo.systemUptime); policy.success()
                         } else if let feedbackMethod = SonyRemotePollPolicy.feedbackMethod(methods),now >= policy.nextEvent {
-                            // Non-long-poll avoids blocking the same command client for 30 seconds.
                             let result = try SonyAPIClient.result(await api.call(feedbackMethod,params:feedbackMethod == "getEvent" ? [false] : [],timeout:3))
                             guard active() else { throw CancellationError() }
                             let observedMode = feedbackMethod == "getEvent" ? SonyEventValues.telemetry(result).mode : result.first as? String
@@ -347,12 +339,9 @@ final class SonyRemoteCamera: ObservableObject {
                         guard active() else { continue }
                         var next = remote; next.noteFailure(error); publish(next,cause:"poll.failed")
                         diagnostics.record("poll.failed",["error":error.localizedDescription,"action":"retain confirmed controls"])
-                        // An event timeout/parse failure is not a disconnected camera.
                         if policy.failed(error,recentLiveFrame:hasFrame && ProcessInfo.processInfo.systemUptime-lastFrame < 5) {
                             fail("Sony control endpoint is unreachable. Wake the camera and check Wi-Fi.",generation:current,recoverable:true); return
                         }
-                        // Failed events must not postpone direct value/capability
-                        // reads forever when a camera's event API is unreliable.
                         policy.backoff(snapshot:readingSnapshot,at:ProcessInfo.processInfo.systemUptime)
                     }
                 }
@@ -423,8 +412,6 @@ final class SonyRemoteCamera: ObservableObject {
     private func streamEnded(_ detail: String, generation current: UUID) {
         guard current == generation else { return }
         if isCapturing {
-            // Camera firmware can stop live view during a still capture. Keep
-            // the control/transfer operation alive and reconnect afterwards.
             receiver?.close(); streamSession?.invalidateAndCancel(); receiver = nil; streamSession = nil
             streamInterruption = detail; hasFrame = false; previewFeed.display(nil)
             state = .reconnecting; message = "Live view paused while Sony takes the photo"
@@ -476,7 +463,7 @@ final class SonyRemoteCamera: ObservableObject {
 
 private final class SonyStreamReceiver: NSObject, URLSessionDataDelegate {
     private struct Batch { var frames: [Data]; var receivedAt: TimeInterval }
-    private var parser = SonyLiveViewParser() // Serial network delegate only.
+    private var parser = SonyLiveViewParser()
     private let decodeQueue = DispatchQueue(label: "app.focal.sony.decode", qos: .userInitiated, autoreleaseFrequency: .workItem)
     private let incoming = LatestFrameMailbox<Batch>()
     private let presentation = LatestFrameMailbox<SonyDecodedFrame>()
@@ -525,7 +512,6 @@ private final class SonyStreamReceiver: NSObject, URLSessionDataDelegate {
     private func decodeWaitingFrames() {
         while let batch = incoming.take() {
             autoreleasepool {
-                // A stalled decoder must skip stale work, not replay it later.
                 guard ProcessInfo.processInfo.systemUptime - batch.receivedAt < 0.5 else { return }
                 for data in batch.frames.reversed() {
                     guard let decoded = SonyDecodedFrame.decode(data, receivedAt: batch.receivedAt) else {

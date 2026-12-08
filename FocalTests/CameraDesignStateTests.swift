@@ -19,12 +19,10 @@ final class CameraDesignStateTests: XCTestCase {
     func testGuidanceCardHoldsWordingLongEnoughToRead() throws {
         var stabilizer = GuidancePresentationStabilizer()
         XCTAssertEqual(stabilizer.update(card(.guiding, "Aim your phone left"), at: 0).presentation.instruction, "Aim your phone left")
-        // One analysis frame of competing wording never reaches the screen.
         let flash = stabilizer.update(card(.searching, "Finding your shot"), at: 0.25)
         XCTAssertEqual(flash.presentation.instruction, "Aim your phone left")
         XCTAssertEqual(try XCTUnwrap(flash.recheckAt), 0.7, accuracy: 0.0001)
         XCTAssertEqual(stabilizer.update(card(.guiding, "Aim your phone left"), at: 0.5).presentation.instruction, "Aim your phone left")
-        // A sustained change appears once minimum display and dwell have both elapsed.
         XCTAssertEqual(stabilizer.update(card(.guiding, "Aim slightly left"), at: 0.6).presentation.instruction, "Aim your phone left")
         XCTAssertEqual(stabilizer.update(card(.guiding, "Aim slightly left"), at: 0.9).presentation.instruction, "Aim slightly left")
     }
@@ -32,7 +30,6 @@ final class CameraDesignStateTests: XCTestCase {
         var stabilizer = GuidancePresentationStabilizer()
         _ = stabilizer.update(card(.guiding, "Aim your phone left"), at: 0)
         XCTAssertEqual(stabilizer.update(card(.ready, "Ready to shoot"), at: 0.05).presentation.state, .ready)
-        // Leaving READY is immediate so the card never claims a frame that is no longer measured.
         XCTAssertEqual(stabilizer.update(card(.holding, "Hold steady"), at: 0.1).presentation.state, .holding)
         XCTAssertEqual(stabilizer.update(card(.zooming, "Framing your shot"), at: 0.15).presentation.state, .zooming)
         XCTAssertEqual(stabilizer.update(card(.off, ""), at: 0.2).presentation.state, .off)
@@ -89,7 +86,7 @@ final class CameraDesignStateTests: XCTestCase {
     func testReadyMessageCannotInventSceneVerification() {
         let message = GuidanceMessage(kind:.ready,text:"Wide scene ready",action:GuidanceAction.none)
         var reading = CompositionReading(state:.ready)
-        reading.shotStatus = .ready // Presentation metadata alone is not proof either.
+        reading.shotStatus = .ready
         XCTAssertFalse(reading.sceneFrameVerified)
         XCTAssertEqual(CameraGuideState.resolve(enabled:true,reading:reading,phase:.framed,message:message),.searching)
         reading.subjectConfidence = 0.1

@@ -43,8 +43,6 @@ enum IntentCompositionSearch {
                 let cropLight = evidence.region(crop).clipping
                 guard cropLight <= 0.2 || cropLight-originalLight <= 0.08 else { continue }
                 let measured = CompositionAssessment.evaluate(bounds:relative,confidence:1,label:label,intent:intent,stable:true,exposure:nil,evidence:nil,others:relativeOthers)
-                // Only measured scale/visibility/margins/position improvements
-                // count; cleaner unknown surroundings are never assumed.
                 guard let measuredFitness = measured.fitness else { continue }
                 let fitness = measuredFitness-(scale-1)*0.012
                 let centered = abs(crop.midX-0.5) < 0.001 && abs(crop.midY-0.5) < 0.001

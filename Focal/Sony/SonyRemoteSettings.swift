@@ -110,7 +110,6 @@ struct SonyRemoteSettingState: Equatable {
     var temperatureReported = false
     var sourceMethod:String?
     var displayValue:String { current?.label ?? readStatus.label }
-    // Reading the same values again must not publish a new SwiftUI snapshot.
     static func ==(lhs:Self,rhs:Self) -> Bool {
         lhs.current == rhs.current && lhs.choices == rhs.choices && lhs.issue == rhs.issue && lhs.readStatus == rhs.readStatus && lhs.choicesReported == rhs.choicesReported
     }
@@ -127,7 +126,6 @@ struct SonyRemoteSettingState: Equatable {
         }
         if update.choicesReported { next.choices = update.choices; next.choicesReported = true }
         if let method = update.sourceMethod { next.sourceMethod = method }
-        // Missing event fields are not explicit read failures.
         if update.readStatus != .unknown { next.readStatus = update.readStatus; next.issue = update.issue }
         return next
     }
@@ -150,8 +148,6 @@ struct SonyRemoteSettingState: Equatable {
     }
 }
 
-/// Sony Camera Remote API beta v2.40, documented version-1.0 wire formats.
-/// Supported ranges are never substituted for currently available lens/mode values.
 enum SonySettingParser {
     static func integer(_ value:Any?) -> Int? {
         guard let n = value as? NSNumber, CFGetTypeID(n) != CFBooleanGetTypeID(), n.doubleValue.isFinite,
@@ -239,8 +235,6 @@ enum SonySettingWorkflow {
                      call:Call) async throws -> SonyRemoteSettingState {
         var failure:Error?
         var partial = SonyRemoteSettingState()
-        // A refused/malformed availability getter must not hide a working
-        // current-value getter. Direct ISO read is always attempted before events.
         for method in [setting.available,setting.getter] where methods.contains(method) {
             do {
                 let parsed = SonySettingParser.parse(setting,result:try SonyAPIClient.result(await call(method,[],3)),available:method == setting.available)
@@ -273,7 +267,6 @@ enum SonySettingWorkflow {
         let before = try await read(setting,methods:available,call:call); try check()
         guard before.current != nil, before.choices.contains(value) else { throw SonyRemoteError(message:"That value is not currently available from this camera and lens. Refresh the controls.") }
         if before.current == value { return before }
-        // Send once. A network timeout is ambiguous; do not replay a write.
         let ack = try SonyAPIClient.result(await call(setting.setter,value.parameters,3)); try check()
         guard SonySettingParser.integer(ack.first) == 0 else { throw SonyRemoteError(message:"Sony did not acknowledge the change. Refresh to read the actual setting.") }
         for i in 0..<5 {

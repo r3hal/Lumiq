@@ -10,7 +10,6 @@ import zipfile
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from package_public_ipa import package, validate, UnsafePackage
 
-
 class PublicIPATests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory(); self.root = Path(self.tmp.name)
@@ -69,6 +68,5 @@ class PublicIPATests(unittest.TestCase):
             warnings.simplefilter("ignore")
             with zipfile.ZipFile(self.output,"a") as archive: archive.writestr("Payload/Focal.app/Info.plist",b"fixture")
         with self.assertRaises(UnsafePackage): validate(self.output)
-
 
 if __name__ == "__main__": unittest.main()
