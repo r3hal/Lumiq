@@ -7,7 +7,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 def read(path): return (ROOT/path).read_text()
-audit = json.loads(read('docs/LUMIQ_3_0_SOURCE_AUDIT.json'))
+audit = json.loads(read('scripts/fixtures/integration-source-audit.json'))
 assert audit['baselineCommit'] == '61753417d76de4571d741412b7f161d72feead5d'
 for path, expected in audit['preservedSHA256'].items():
     assert hashlib.sha256((ROOT/path).read_bytes()).hexdigest() == expected, path

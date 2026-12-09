@@ -31,7 +31,7 @@ jobs:
         run: |
           python3 scripts/validate_structure.py
           python3 scripts/validate_backup.py
-          python3 scripts/validate_lumiq3.py
+          python3 scripts/validate_integration.py
           node --check backup-server/lumiq_backup/folder.js
       - name: Public and private IPA policy
         run: python3 -m unittest discover -s scripts/tests -v
@@ -52,13 +52,10 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-      - name: Xcode version and syntax
-        run: |
-          xcodebuild -version
-          find src/ios tests -name '*.swift' -print0 | xargs -0 xcrun swiftc -frontend -parse
       - name: Native iOS XCTest suite
         run: |
           set -euo pipefail
+          xcodebuild -version
           SIMULATOR_ID=$(xcrun simctl list devices available --json | python3 -c 'import json,sys; d=json.load(sys.stdin); print(next(v["udid"] for k,vs in d["devices"].items() if "iOS" in k for v in vs if "iPhone" in v["name"]))')
           xcodebuild -project Lumiq.xcodeproj -scheme Lumiq -destination "platform=iOS Simulator,id=$SIMULATOR_ID" -resultBundlePath build/LumiqTests.xcresult CODE_SIGNING_ALLOWED=NO test
       - name: Unsigned Release archive and public IPA
@@ -76,6 +73,21 @@ jobs:
           python3 scripts/package_public_ipa.py --app build/Lumiq-PublicDebug.xcarchive/Products/Applications/Lumiq.app --output build/Lumiq-Debug-unsigned.ipa
       - name: Private Debug packaging with mock credential only
         run: env -u GEMINI_API_KEY python3 scripts/test_personal_cloud_native.py
+  android:
+    if: github.event_name != 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: src/android
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-java@dded0888837ed1f317902acf8a20df0ad188d165 # v5.0.0
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@4d9f0ba0025fe599b4ebab900eb7f3a1d93ef4c2 # v5.0.0
+      - run: ./gradlew --no-daemon testReleaseUnitTest
   backend-container:
     runs-on: ubuntu-24.04
     timeout-minutes: 10

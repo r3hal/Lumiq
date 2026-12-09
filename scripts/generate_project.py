@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Generate a dependency-free Xcode project deterministically, using only Python's stdlib."""
 from pathlib import Path
+import argparse
 import hashlib
 import json
 import plistlib
@@ -94,9 +95,7 @@ test_target = add("test-target", "PBXNativeTarget", buildConfigurationList=confi
                   buildRules=[], dependencies=[dependency], name="LumiqTests", productName="LumiqTests", productReference=test_product, productType="com.apple.product-type.bundle.unit-test")
 project = add("project", "PBXProject", attributes=dict(BuildIndependentTargetsInParallel="YES", LastUpgradeCheck="1600", TargetAttributes={app_target: dict(CreatedOnToolsVersion="16.0"), test_target: dict(CreatedOnToolsVersion="16.0", TestTargetID=app_target)}),
               buildConfigurationList=configurations("project", common), compatibilityVersion="Xcode 14.0", developmentRegion="en", hasScannedForEncodings="0", knownRegions=["en", "Base"], mainGroup=main_group, productRefGroup=products, projectDirPath="", projectRoot="", targets=[app_target, test_target])
-project_path = ROOT / "Lumiq.xcodeproj"
-project_path.mkdir(exist_ok=True)
-(project_path / "project.pbxproj").write_text("// !$*UTF8*$!\n" + serialize(dict(archiveVersion="1", classes={}, objectVersion="56", objects=objects, rootObject=project)) + "\n")
+project_contents = "// !$*UTF8*$!\n" + serialize(dict(archiveVersion="1", classes={}, objectVersion="56", objects=objects, rootObject=project)) + "\n"
 
 def buildable(target, name, product):
     return f'<BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="{target}" BuildableName="{product}" BlueprintName="{name}" ReferencedContainer="container:Lumiq.xcodeproj"/>'
@@ -116,10 +115,6 @@ scheme = f'''<?xml version="1.0" encoding="UTF-8"?>
   <ArchiveAction buildConfiguration="Release" revealArchiveInOrganizer="YES"/>
 </Scheme>
 '''
-scheme_path = project_path / "xcshareddata/xcschemes"
-scheme_path.mkdir(parents=True, exist_ok=True)
-(scheme_path / "Lumiq.xcscheme").write_text(scheme)
-
 info = dict(CFBundleDevelopmentRegion="$(DEVELOPMENT_LANGUAGE)", CFBundleDisplayName="Lumiq",
             CFBundleExecutable="$(EXECUTABLE_NAME)", CFBundleIdentifier="$(PRODUCT_BUNDLE_IDENTIFIER)",
             CFBundleInfoDictionaryVersion="6.0", CFBundleName="$(PRODUCT_NAME)", CFBundlePackageType="APPL",
@@ -135,7 +130,6 @@ info = dict(CFBundleDevelopmentRegion="$(DEVELOPMENT_LANGUAGE)", CFBundleDisplay
             NSLocationWhenInUseUsageDescription="Lumiq uses your location only when you request it to estimate golden-hour light. Location is not uploaded or added to photos.",
             NSMotionUsageDescription="Lumiq uses phone motion to wait for a steady hold before automatic framing and to provide an optional level guide.",
             NSPhotoLibraryAddUsageDescription="Save the photos you choose from Lumiq to your iPhone photo library.")
-(ROOT / resource_dir / "Info.plist").write_bytes(plistlib.dumps(info))
 privacy = dict(NSPrivacyTracking=False, NSPrivacyTrackingDomains=[], NSPrivacyCollectedDataTypes=[dict(NSPrivacyCollectedDataType="NSPrivacyCollectedDataTypePhotosorVideos",
                     NSPrivacyCollectedDataTypeLinked=True,NSPrivacyCollectedDataTypeTracking=False,
                     NSPrivacyCollectedDataTypePurposes=["NSPrivacyCollectedDataTypePurposeAppFunctionality"]),
@@ -147,9 +141,30 @@ privacy = dict(NSPrivacyTracking=False, NSPrivacyTrackingDomains=[], NSPrivacyCo
                    dict(NSPrivacyAccessedAPIType="NSPrivacyAccessedAPICategoryFileTimestamp", NSPrivacyAccessedAPITypeReasons=["C617.1"]),
                    dict(NSPrivacyAccessedAPIType="NSPrivacyAccessedAPICategoryDiskSpace", NSPrivacyAccessedAPITypeReasons=["E174.1"])
                ])
-(ROOT / resource_dir / "PrivacyInfo.xcprivacy").write_bytes(plistlib.dumps(privacy))
-assets = ROOT / resource_dir / "Assets.xcassets"
-(assets / "Contents.json").write_text(json.dumps(dict(info=dict(author="xcode", version=1)), indent=2))
-(assets / "DemoScene.imageset/Contents.json").write_text(json.dumps(dict(images=[dict(filename="scene.jpg", idiom="universal")], info=dict(author="xcode", version=1)), indent=2))
-(assets / "AppIcon.appiconset/Contents.json").write_text(json.dumps(dict(images=[dict(filename="AppIcon.png", idiom="universal", platform="ios", size="1024x1024")], info=dict(author="xcode", version=1)), indent=2))
-print(f"Generated project: {len(app_sources)} app sources, {len(test_sources)} test sources.")
+assets = f"{resource_dir}/Assets.xcassets"
+asset_info = dict(author="xcode", version=1)
+outputs = {
+    "Lumiq.xcodeproj/project.pbxproj": project_contents.encode("utf-8"),
+    "Lumiq.xcodeproj/xcshareddata/xcschemes/Lumiq.xcscheme": scheme.encode("utf-8"),
+    f"{resource_dir}/Info.plist": plistlib.dumps(info),
+    f"{resource_dir}/PrivacyInfo.xcprivacy": plistlib.dumps(privacy),
+    f"{assets}/Contents.json": json.dumps(dict(info=asset_info), indent=2).encode("utf-8"),
+    f"{assets}/DemoScene.imageset/Contents.json": json.dumps(
+        dict(images=[dict(filename="scene.jpg", idiom="universal")], info=asset_info), indent=2).encode("utf-8"),
+    f"{assets}/AppIcon.appiconset/Contents.json": json.dumps(
+        dict(images=[dict(filename="AppIcon.png", idiom="universal", platform="ios", size="1024x1024")],
+             info=asset_info), indent=2).encode("utf-8"),
+}
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--check", action="store_true", help="Check all generated files without writing them.")
+args = parser.parse_args()
+stale = [name for name, contents in outputs.items()
+         if not (ROOT / name).is_file() or (ROOT / name).read_bytes() != contents]
+if args.check and stale:
+    raise SystemExit("Regenerate the following files with python3 scripts/generate_project.py:\n" + "\n".join(stale))
+for name in stale:
+    path = ROOT / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(outputs[name])
+action = "Verified" if args.check else "Generated"
+print(f"{action} project: {len(app_sources)} app sources, {len(test_sources)} test sources.")
