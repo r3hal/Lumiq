@@ -1,71 +1,24 @@
-# Lumiq AI server (free)
+# Lumiq AI Worker
 
-A small Cloudflare Worker that powers **AI Shot**, Lumiq's one-tap shot finder. The app sends one compressed frame (≤768 px). The server answers with:
+The Cloudflare Worker powers AI Shot and stores optional Android learning feedback in D1. For framing it tries configured Gemini and Groq providers, then Cloudflare Workers AI. Provider and model settings are in [wrangler.toml](wrangler.toml).
 
-```json
-{ "subject": "bed texture and garments",
-  "tip": "Isolate the textures. Focus on the details.",
-  "technique": "detail",
-  "frame": { "x": 0.31, "y": 0.42, "width": 0.4, "height": 0.4 },
-  "zoom": 2.5, "provider": "gemini" }
-```
+## Local development
 
-`frame` is the part of the current view that should become the photo. The iPhone tracks it on-device, guides you to center it, zooms in and shows **Ready**.
-
-Everything here runs on free tiers. The server tries these providers in order:
-
-| Provider | Needs | Notes |
-|---|---|---|
-| Google Gemini (`gemini-flash-latest`, then Gemma 4 and `gemini-flash-lite-latest` when busy) | free key from [aistudio.google.com/apikey](https://aistudio.google.com/apikey) | Best framing quality |
-| Groq (`llama-4-scout`) | free key from [console.groq.com/keys](https://console.groq.com/keys) | Very fast; optional |
-| Cloudflare Workers AI (`llama-4-scout`) | nothing, it's built in | Always-on fallback (free daily allowance) |
-
-## Deploy in about 5 minutes
-
-1. Create a free Cloudflare account at [dash.cloudflare.com](https://dash.cloudflare.com/sign-up).
-2. In this folder, run:
-   ```sh
-   npm install
-   npx wrangler login
-   npx wrangler deploy
-   ```
-   Wrangler prints your URL, for example `https://lumiq-ai.<you>.workers.dev`.
-3. Protect the server so only your app can use your free quota:
-   ```sh
-   npx wrangler secret put APP_TOKEN        # paste any long random string
-   npx wrangler secret put GEMINI_API_KEY   # recommended
-   npx wrangler secret put GROQ_API_KEY     # optional
-   ```
-4. On the iPhone, long-press the ✦ button (or open Settings › AI Shot) and enter the URL and the same APP_TOKEN. Tap **Test server**.
-
-Without a terminal, you can also use the dashboard: Workers & Pages › Create › Worker. Paste `src/index.js`, then add an **AI** binding named `AI` under Settings › Bindings, and add the secrets under Settings › Variables.
-
-## AI Shot learning (optional)
-
-The Android app can send the result of each AI Shot to this server: the AI's suggestion (subject words, technique, zoom, crop size, model), the photo shape, whether a photo was taken or another shot requested, and the user's zoom. It sends **no photos, location or device details**, and **nothing is saved on the phone**. People are asked once and can switch it off in Settings.
-
-The server stores results in a free Cloudflare D1 database. `GET /v1/guidance` turns the newest 5000 results into up to five short rules, for example "People usually zoom in further than suggested: choose tighter crops." The app adds those rules to the AI's instructions. Rules appear only after 20 judged shots, and each needs at least 8 matching results.
-
-One-time setup:
+From `ai-worker`, install the dependencies and initialize the local D1 database:
 
 ```sh
-npx wrangler d1 create lumiq-learning                                # prints a database_id
-npx wrangler d1 execute lumiq-learning --remote --file schema.sql   # creates the table
-# paste the id into the [[d1_databases]] block in wrangler.toml and uncomment it
-npx wrangler deploy                                                  # prints https://lumiq-ai.<you>.workers.dev
+npm install
+npx wrangler d1 execute lumiq-learning --local --file schema.sql
+npm run dev
 ```
 
-Lumiq's server runs at `https://lumiq-ai.tsmanatomic.workers.dev`, which is the default in [the Android Gradle config](../src/android/app/build.gradle.kts). To point the app at a different server, set the GitHub Actions **variable** `LUMIQ_LEARNING_URL`, or set it to `off` to build without the feature. Check the server with `curl https://lumiq-ai.<you>.workers.dev/v1/guidance`.
+The `/health` endpoint lists available bindings and providers. `GET /v1/guidance` returns guidance from D1. Run `npm test` for the framing, camera advice, and learning fixtures. Live model calls require configured provider access.
 
-## No server at all
+## Deploy a Worker
 
-In Settings › AI Shot you can paste a Gemini key directly. The phone then calls Gemini itself and stores the key in the Keychain. The server is still better: the key stays off the phone, and it falls back to Groq and Workers AI when Gemini's free quota runs out.
+1. Run `npx wrangler login`. Create a database with `npx wrangler d1 create lumiq-learning` and put its ID in the `DB` binding in `wrangler.toml`.
+2. Apply the schema to that database with `npx wrangler d1 execute lumiq-learning --remote --file schema.sql`.
+3. Deploy with `npm run deploy`. Set a random `APP_TOKEN` with `npx wrangler secret put APP_TOKEN` to protect `/v1/shot`. Set `GEMINI_API_KEY` and `GROQ_API_KEY` with the same command if you want to enable those providers.
+4. Check `/health` on your deployed Worker. On iPhone, enter the Worker URL and `APP_TOKEN` in **Settings → AI Shot** and tap **Test server**. iPhone can also use its direct Gemini key setting without the Worker.
 
-## Test
-
-```sh
-npm test                                   # parser and crop rules
-curl https://lumiq-ai.<you>.workers.dev/health
-```
-
-Model names can be changed without code edits (see `wrangler.toml` `[vars]`).
+Android learning feedback contains framing suggestions and shot outcomes. It excludes photos, location, and device details. The app’s default endpoint is in the Android Gradle config. Set the GitHub Actions variable `LUMIQ_LEARNING_URL` to your Worker’s HTTPS URL, or set it to `off` to disable learning in release builds. [Android Gradle config](../src/android/app/build.gradle.kts)

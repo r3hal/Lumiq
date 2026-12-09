@@ -33,7 +33,7 @@ Lumiq е приложение за камера, което помага да п
 | [`ai-worker/`](ai-worker/) | AI Shot и обучение (Cloudflare Worker + D1) |
 | [`backup-server/`](backup-server/) | Сървър за резервни копия на снимки |
 
-За разработка отворете [`Lumiq.xcodeproj`](Lumiq.xcodeproj/) в Xcode или вижте [инструкциите за Android](src/android/README.md). За настройка на резервните копия вижте [ръководството](docs/photo-backup/setup.md).
+За разработка на iOS отворете [`Lumiq.xcodeproj`](Lumiq.xcodeproj/) в Xcode. Вижте ръководствата за [инсталиране на iPhone](docs/ios-sideloading.md), [компилиране на Android](src/android/README.md), [AI Worker](ai-worker/README.md) и [резервни копия](docs/photo-backup/setup.md).
 
 ### Инсталиране (Android)
 
@@ -70,7 +70,7 @@ Lumiq is a camera app that helps you take better-composed photos. Its **AI Shot*
 | [`ai-worker/`](ai-worker/) | AI Shot and learning (Cloudflare Worker + D1) |
 | [`backup-server/`](backup-server/) | Photo backup service |
 
-Open [`Lumiq.xcodeproj`](Lumiq.xcodeproj/) in Xcode for iOS development or follow the [Android build guide](src/android/README.md). The [photo backup setup guide](docs/photo-backup/setup.md) covers deployment and owner authorization.
+Open [`Lumiq.xcodeproj`](Lumiq.xcodeproj/) in Xcode for iOS development. See the guides for [iPhone sideloading](docs/ios-sideloading.md), [Android builds](src/android/README.md), [AI Worker deployment](ai-worker/README.md), and [photo backup setup](docs/photo-backup/setup.md).
 
 ### Install (Android)
 
