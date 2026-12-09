@@ -1,21 +1,64 @@
 .DS_Store
+.idea/
+*.iml
+*.log
+
+# Local secrets and signing material
+.env
+.env.*
+!.env.example
+!.env.*.example
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+!.dev.vars.*.example
+*.local.xcconfig
+*.mobileprovision
+*.provisionprofile
+*.p12
+*.jks
+*.keystore
+# The Android release workflow uses this personal sideload key.
+!/android/app/lumiq-sideload.keystore
+
+# Build artifacts
 DerivedData/
 build/
+.build/
 *.xcuserstate
 xcuserdata/
+*.xcarchive/
+*.xcresult/
 *.ipa
+*.ipa.sha256
+*.apk
+*.apk.sha256
+*.aab
+*.aab.sha256
 *.dSYM/
-__pycache__/
+*.dSYM.zip
 
 # Developer-only Gemini credentials; never distribute an embedded-key build.
 LocalDeveloper/
-**/CloudComposition.local.json
+CloudComposition.local.json
 
-# Owner backup secrets/data are backend-local only.
-backup-server/.env
-backup-server/data/
+# Python and local backup data
+__pycache__/
+*.py[cod]
 .venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+/backup-server/data/
+backup.sqlite3
+backup.sqlite3-journal
+backup.sqlite3-shm
+backup.sqlite3-wal
 
-# AI server
-ai-server/node_modules/
-ai-server/.wrangler/
+# Worker dependencies and emulator data
+node_modules/
+.wrangler/
