@@ -7,10 +7,10 @@ import plistlib
 import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
+FIXTURES = ROOT / 'scripts/fixtures'
 def read(path): return (ROOT/path).read_text()
-manifest = json.loads(read('docs/PHOTO-BACKUP-PRESERVED-SOURCES.json'))
-integration_path = ROOT/'docs/LUMIQ_3_0_SOURCE_AUDIT.json'
-overrides = json.loads(integration_path.read_text())['reviewedSources'] if integration_path.exists() else {}
+manifest = json.loads((FIXTURES / 'backup-preserved-sources.json').read_text())
+overrides = json.loads((FIXTURES / 'integration-source-audit.json').read_text())['reviewedSources']
 allowed = {'src/ios/Camera/CameraController.swift','src/ios/Camera/SubjectTracker.swift',
     'src/ios/Composition/SceneCompositionPlanner.swift','src/ios/Composition/OutdoorCompositionPlanner.swift',
     'src/ios/Composition/FramingPlanner.swift','src/ios/Composition/FramingTrace.swift','src/ios/Composition/SubjectSelection.swift',

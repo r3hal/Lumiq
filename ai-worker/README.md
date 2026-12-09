@@ -4,10 +4,10 @@ The Cloudflare Worker powers AI Shot and stores optional Android learning feedba
 
 ## Local development
 
-From `ai-worker`, install the dependencies and initialize the local D1 database:
+Use Node.js 22.12 or later. From `ai-worker`, install the locked dependencies and initialize the local D1 database.
 
 ```sh
-npm install
+npm ci
 npx wrangler d1 execute lumiq-learning --local --file schema.sql
 npm run dev
 ```

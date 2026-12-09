@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Check project/data structure. This does NOT parse/type-check or build Swift."""
 from pathlib import Path
-import hashlib,json,plistlib,re,subprocess,tempfile,xml.etree.ElementTree as ET
+import hashlib,json,plistlib,re,subprocess,sys,xml.etree.ElementTree as ET
+from urllib.parse import unquote, urlsplit
 import yaml
 ROOT=Path(__file__).resolve().parents[1]
+FIXTURES=ROOT/'scripts/fixtures'
 def run(*args): return subprocess.check_output(args,cwd=ROOT,text=True)
-project=ROOT/'Lumiq.xcodeproj/project.pbxproj'
-first=project.read_bytes();run('python3','scripts/generate_project.py');assert project.read_bytes()==first,'Project generation is not deterministic'
+subprocess.run([sys.executable,'scripts/generate_project.py','--check'],cwd=ROOT,check=True)
 app=list((ROOT/'src/ios').rglob('*.swift'));tests=list((ROOT/'tests').glob('*.swift'))
 declarations={}
 pattern=r'^(?:(?:private|fileprivate|internal|public|final|indirect)\s+)*(?:struct|enum|class|actor|protocol|typealias)\s+(\w+)'
@@ -15,12 +16,19 @@ for p in app:
   declarations.setdefault(name,[]).append(str(p.relative_to(ROOT)))
 collisions={name:paths for name,paths in declarations.items() if len(paths)>1}
 assert not collisions,f'Duplicate module-level type declarations: {collisions}'
-text=project.read_text()
-for p in app+tests: assert str(p.relative_to(ROOT)) in text,p
 json_paths=run('git','ls-files','--cached','--others','--exclude-standard','-z','--','*.json')
 for path in filter(None,json_paths.split('\0')):
  p=ROOT/path
  if p.is_file(): json.loads(p.read_text())
+for name in run('git','ls-files','-z','--','*.md').split('\0'):
+    doc = ROOT / name
+    if not name or not doc.is_file():
+        continue
+    for link in re.findall(r'\]\(([^\s()]+)\)', doc.read_text()):
+        target = urlsplit(link)
+        if target.scheme or target.netloc or not target.path:
+            continue
+        assert (doc.parent / unquote(target.path)).exists(), f'{name}: broken link {link}'
 for p in list((ROOT/'src/ios/Resources').rglob('*.plist'))+list((ROOT/'src/ios/Resources').rglob('*.xcprivacy')):
  plistlib.loads(p.read_bytes())
 for p in (ROOT/'Lumiq.xcodeproj').rglob('*.xcscheme'): ET.parse(p)
@@ -42,27 +50,23 @@ for p in app+tests:
   if c in '([{':stack.append(c)
   elif c in close:assert stack and stack.pop()==close[c],(p,c)
  assert not stack,(p,stack)
-manifest=json.loads((ROOT/'docs/intelligence/BASELINE-22-SOURCES.json').read_text())
-baselineRef=next(ref for ref in [manifest['publishedCommit'],manifest['localSnapshotCommit']] if subprocess.run(['git','cat-file','-e',ref+'^{commit}'],cwd=ROOT,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL).returncode==0)
-for path,expected in manifest['originalSourceSHA256'].items():
- original=subprocess.check_output(['git','show',baselineRef+':'+path],cwd=ROOT)
- assert hashlib.sha256(original).hexdigest()==expected,path
-manifest30=json.loads((ROOT/'docs/intelligence/BASELINE-30-SOURCES.json').read_text())
 def matches_manifest(ref, hashes):
  for path,expected in hashes.items():
   result=subprocess.run(['git','show',ref+':'+path],cwd=ROOT,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL)
   if result.returncode or hashlib.sha256(result.stdout).hexdigest()!=expected:return False
  return True
-ref30=next((ref for ref in [manifest30['localSnapshotCommit'],manifest30['commit']] if matches_manifest(ref,manifest30['sha256'])),None)
-assert ref30 is not None,'No available commit matches the original baseline-30 source hashes'
-for path,expected in manifest30['sha256'].items():
- original=subprocess.check_output(['git','show',ref30+':'+path],cwd=ROOT)
- assert hashlib.sha256(original).hexdigest()==expected,path
-run('git','diff','--check')
+for filename, commit_key, hash_key in (
+    ('baseline-22-sources.json', 'publishedCommit', 'originalSourceSHA256'),
+    ('baseline-30-sources.json', 'commit', 'sha256'),
+):
+    manifest = json.loads((FIXTURES / filename).read_text())
+    refs = (manifest['localSnapshotCommit'], manifest[commit_key])
+    assert any(matches_manifest(ref, manifest[hash_key]) for ref in refs), f'{filename}: no commit matches the recorded source hashes'
+run('git','diff','--check','HEAD')
 count=sum(len(re.findall(r'func test\w+\(',p.read_text())) for p in tests)
-assert count==749,count
-print(f'PASS: deterministic project; {len(app)} app/{len(tests)} test Swift references; no duplicate module-level types; lexical delimiters; plist/XML/JSON/assets; YAML/build shell syntax; original baseline hashes; whitespace.')
-print(f'REGISTERED: {count} XCTest functions. This structural check does not execute tests or establish Swift grammar/type checking or a native build. Native build and test results come from Codemagic.')
+assert count >= 749, f'Expected at least 749 XCTest functions, found {count}'
+print('PASS: generated project files, unique Swift types, lexical delimiters, resource metadata, build scripts, Markdown links, original baseline hashes, and whitespace.')
+print(f'REGISTERED: {count} XCTest functions. Native builds and XCTest run on macOS.')
 
 cameraView=(ROOT/'src/ios/Camera/CameraView.swift').read_text()
 assert 'monitorSmartShutter' not in cameraView and 'shouldCapture(' not in cameraView

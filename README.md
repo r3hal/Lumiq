@@ -37,7 +37,7 @@ Lumiq е приложение за камера, което помага да п
 
 ### Инсталиране (Android)
 
-Изтеглете последния `.apk` файл от [Releases](../../releases) и го отворете на телефона. Следващите версии се инсталират от самото приложение.
+Изтеглете последния `.apk` файл от [Releases](https://github.com/r3hal/Lumiq/releases) и го отворете на телефона. Следващите версии се инсталират от самото приложение.
 
 ---
 
@@ -72,6 +72,8 @@ Lumiq is a camera app that helps you take better-composed photos. Its **AI Shot*
 
 Open [`Lumiq.xcodeproj`](Lumiq.xcodeproj/) in Xcode for iOS development. See the guides for [iPhone sideloading](docs/ios-sideloading.md), [Android builds](src/android/README.md), [AI Worker deployment](ai-worker/README.md), and [photo backup setup](docs/photo-backup/setup.md).
 
+Run `python3 scripts/generate_project.py` after adding, moving, or deleting Swift files. Run it with `--check` to verify the generated Xcode files locally. The [validation workflow](.github/workflows/validation.yml) runs the project checks and tests.
+
 ### Install (Android)
 
-Download the latest `.apk` from [Releases](../../releases) and open it on your phone. Later versions install from inside the app.
+Download the latest `.apk` from [Releases](https://github.com/r3hal/Lumiq/releases) and open it on your phone. Later versions install from inside the app.
