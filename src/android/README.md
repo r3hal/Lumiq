@@ -1,6 +1,6 @@
 # Lumiq for Android
 
-This is a native Android version of Lumiq, written in Kotlin with Jetpack Compose and CameraX. It sits next to the iPhone app (`../Lumiq`) in the same repository and does not change it.
+This is a native Android version of Lumiq, written in Kotlin with Jetpack Compose and CameraX. It sits next to the iPhone app ([`../ios`](../ios)) in the same repository and does not change it.
 
 ## Install on a Samsung (or any Android 8+) phone
 
@@ -17,7 +17,7 @@ Every APK is signed with the same sideload key (`app/lumiq-sideload.keystore`), 
 
 ## In-app updates (GitHub Releases)
 
-Every push to `main` that changes `android/` runs [`.github/workflows/android-release.yml`](../.github/workflows/android-release.yml). It runs the unit tests and builds the release APK with the same sideload key. It then publishes `Lumiq-android.apk` and `Lumiq-android.apk.sha256` as a GitHub release tagged `android-b<versionCode>`. The versionCode is `100 + the workflow run number`, so every build is higher than the last. The build stops if the APK's package isn't `app.lumiq` or if its certificate isn't the one in `app/lumiq-sideload.keystore`.
+Every push to `main` that changes `src/android/` runs [`.github/workflows/android-release.yml`](../../.github/workflows/android-release.yml). It runs the unit tests and builds the release APK with the same sideload key. It then publishes `Lumiq-android.apk` and `Lumiq-android.apk.sha256` as a GitHub release tagged `android-b<versionCode>`. The versionCode is `100 + the workflow run number`, so every build is higher than the last. The build stops if the APK's package isn't `app.lumiq` or if its certificate isn't the one in `app/lumiq-sideload.keystore`.
 
 When Lumiq starts, it quietly checks for a newer release. If it finds one, it shows **Update Now** / **Later**. Settings › Lumiq › **Check for Updates** runs the same check on demand. **Update Now** downloads the APK inside the app and shows progress. Before opening Android's installer, it verifies the file size, the SHA-256 (from GitHub's asset digest and the `.sha256` file), the package name, the versionCode and the signing certificate. Nothing installs without your confirmation in Android's prompt. Photos and settings are kept. Network, rate-limit, storage and checksum problems are reported with a Try Again button. A failed start-up check stays silent.
 
@@ -39,7 +39,7 @@ The first time you tap Update Now, Android asks you to allow Lumiq to install un
 The APK can include one Gemini key, so everyone who installs it can use AI Shot right away. The key never goes in git:
 
 - **Codemagic:** in the Lumiq app settings, open Environment variables. Add `LUMIQ_GEMINI_KEY` with your key, mark it **Secret** and put it in the group **`lumiq_ai`**. Create the group before running `android-apk`. The same group feeds the iPhone workflow `ios-sideload-ai`.
-- **Local builds:** add `lumiq.geminiKey=YOUR_KEY` to `android/local.properties`. That file is gitignored.
+- **Local builds:** add `lumiq.geminiKey=YOUR_KEY` to `src/android/local.properties`. That file is gitignored.
 
 AI Shot has no in-app setup: it uses only the built-in key. Anyone holding the APK can extract it.
 
@@ -50,7 +50,7 @@ AI Shot tries `gemini-flash-lite-latest` first, because it usually answers in ab
 You need JDK 17 and the Android SDK (platform 36). Android Studio includes both.
 
 ```sh
-cd android
+cd src/android
 ./gradlew assembleRelease          # app/build/outputs/apk/release/app-release.apk
 ./gradlew testReleaseUnitTest      # AI Shot parsing/validation, tracker
 ```

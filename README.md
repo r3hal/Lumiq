@@ -27,9 +27,13 @@ Lumiq е приложение за камера, което помага да п
 
 | Папка | Съдържание |
 |---|---|
-| `android/` | Приложение за Android (Kotlin, Jetpack Compose, CameraX) |
-| `Lumiq/` | Приложение за iPhone (SwiftUI) |
-| `ai-server/` | Сървър за AI Shot и обучението (Cloudflare Worker + D1) |
+| [`src/android/`](src/android/) | Приложение за Android (Kotlin, Jetpack Compose, CameraX) |
+| [`src/ios/`](src/ios/) | Изходен код на приложението за iPhone (SwiftUI) |
+| [`tests/`](tests/) | XCTest тестове за iPhone |
+| [`ai-worker/`](ai-worker/) | AI Shot и обучение (Cloudflare Worker + D1) |
+| [`backup-server/`](backup-server/) | Сървър за резервни копия на снимки |
+
+За разработка отворете [`Lumiq.xcodeproj`](Lumiq.xcodeproj/) в Xcode или вижте [инструкциите за Android](src/android/README.md). За настройка на резервните копия вижте [ръководството](docs/photo-backup/setup.md).
 
 ### Инсталиране (Android)
 
@@ -60,9 +64,13 @@ Lumiq is a camera app that helps you take better-composed photos. Its **AI Shot*
 
 | Folder | Contents |
 |---|---|
-| `android/` | Android app (Kotlin, Jetpack Compose, CameraX) |
-| `Lumiq/` | iPhone app (SwiftUI) |
-| `ai-server/` | Server for AI Shot and learning (Cloudflare Worker + D1) |
+| [`src/android/`](src/android/) | Android app (Kotlin, Jetpack Compose, CameraX) |
+| [`src/ios/`](src/ios/) | iPhone app source (SwiftUI) |
+| [`tests/`](tests/) | iPhone XCTest suite |
+| [`ai-worker/`](ai-worker/) | AI Shot and learning (Cloudflare Worker + D1) |
+| [`backup-server/`](backup-server/) | Photo backup service |
+
+Open [`Lumiq.xcodeproj`](Lumiq.xcodeproj/) in Xcode for iOS development or follow the [Android build guide](src/android/README.md). The [photo backup setup guide](docs/photo-backup/setup.md) covers deployment and owner authorization.
 
 ### Install (Android)
 

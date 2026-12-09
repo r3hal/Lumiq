@@ -19,7 +19,7 @@
 *.jks
 *.keystore
 # The Android release workflow uses this personal sideload key.
-!/android/app/lumiq-sideload.keystore
+!/src/android/app/lumiq-sideload.keystore
 
 # Build artifacts
 DerivedData/

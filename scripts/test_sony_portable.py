@@ -11,11 +11,11 @@ work=Path(tempfile.mkdtemp(prefix='lumiq-sony-'));app=work/'Sources/Lumiq';tests
 app.mkdir(parents=True);tests.mkdir(parents=True)
 (work/'Package.swift').write_text('// swift-tools-version: 5.9\nimport PackageDescription\nlet package = Package(name:"LumiqSony",products:[.library(name:"Lumiq",targets:["Lumiq"])],targets:[.target(name:"Lumiq"),.testTarget(name:"LumiqTests",dependencies:["Lumiq"])])\n')
 for name in ['SonyProtocol','SonyAPIClient','SonyControlPolicy','SonyRemoteSettings','SonyFocusWorkflow','SonyDiagnostics','SonyRemoteSnapshot']:
- text=(ROOT/f'Lumiq/Sony/{name}.swift').read_text().replace('import ImageIO','import FoundationXML')
+ text=(ROOT/f'src/ios/Sony/{name}.swift').read_text().replace('import ImageIO','import FoundationXML')
  (app/f'{name}.swift').write_text(text)
-(app/'CameraTelemetry.swift').write_text((ROOT/'Lumiq/Camera/CameraTelemetry.swift').read_text())
+(app/'CameraTelemetry.swift').write_text((ROOT/'src/ios/Camera/CameraTelemetry.swift').read_text())
 for name in ['SonyControlPolicyTests','SonyRemoteSettingsTests','SonyRemoteSnapshotTests']:
- (tests/f'{name}.swift').write_text((ROOT/f'LumiqTests/{name}.swift').read_text())
+ (tests/f'{name}.swift').write_text((ROOT/f'tests/{name}.swift').read_text())
 env=os.environ.copy();env['SWIFTPM_MODULECACHE_OVERRIDE']=str(work/'module-cache')
 print(f'Sony production protocol tests with scripted camera feedback: {work}',flush=True)
 raise SystemExit(subprocess.run([args.swift,'test','--package-path',str(work),'--jobs','2'],env=env).returncode)

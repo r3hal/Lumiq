@@ -13,14 +13,14 @@ for path, expected in audit['preservedSHA256'].items():
     assert hashlib.sha256((ROOT/path).read_bytes()).hexdigest() == expected, path
 for path, values in audit['reviewedSources'].items():
     assert hashlib.sha256((ROOT/path).read_bytes()).hexdigest() == values['after'], path
-controller = read('Lumiq/Camera/CameraController.swift')
+controller = read('src/ios/Camera/CameraController.swift')
 assert 'deadline:observationTime + GuidanceObservationPolicy.maximumAge' in controller
 assert 'trackingReference:tracker.trackingReference) : nil' in controller
 assert '(framing.shotVerified || framing.currentFrameVerified)' in controller
 assert 'self?.handleSessionInterruption()' in controller
 assert 'self.framing.reset(enabled:false); self.publishFraming()' not in controller.split('func selectLens(')[1].split('private func updateManualControls(')[0]
-assert 'Button(action: shoot)' in read('Lumiq/Camera/CameraView.swift')
-proxy = read('Lumiq/Cloud/CloudCompositionProxyService.swift')
+assert 'Button(action: shoot)' in read('src/ios/Camera/CameraView.swift')
+proxy = read('src/ios/Cloud/CloudCompositionProxyService.swift')
 assert 'Authorization' in proxy and 'Idempotency-Key' in proxy
 assert 'BackupKeychain' not in proxy and 'GeminiCloudConfiguration' not in proxy
 assert 'print(' not in proxy

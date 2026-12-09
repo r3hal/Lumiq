@@ -1,12 +1,14 @@
-name: Lumiq owner photo backup validation
+name: Lumiq validation
 on:
   push:
-    branches: [codex/focal-google-drive-backup, codex/focal-exact-drive-folder]
+    branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: lumiq-owner-backup-${{ github.ref }}
+  group: validation-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   portable:
@@ -18,48 +20,62 @@ jobs:
           fetch-depth: 0
       - name: Install test dependencies
         run: |
-          python3 -m venv /tmp/lumiq-test-env
-          /tmp/lumiq-test-env/bin/pip install -r backup-server/requirements.txt PyYAML
-          sudo apt-get update -qq
-          sudo apt-get install -y libssl-dev
+          python3 -m venv "$RUNNER_TEMP/lumiq-test-env"
+          "$RUNNER_TEMP/lumiq-test-env/bin/python" -m pip install -r backup-server/requirements.txt PyYAML
+          echo "$RUNNER_TEMP/lumiq-test-env/bin" >> "$GITHUB_PATH"
+          if [[ ! -f /usr/include/openssl/evp.h ]]; then
+            sudo apt-get update -qq
+            sudo apt-get install -y libssl-dev
+          fi
       - name: Structure and consent guards
         run: |
-          /tmp/lumiq-test-env/bin/python scripts/validate_structure.py
+          python3 scripts/validate_structure.py
           python3 scripts/validate_backup.py
+          python3 scripts/validate_lumiq3.py
           node --check backup-server/lumiq_backup/folder.js
+      - name: Public and private IPA policy
+        run: python3 -m unittest discover -s scripts/tests -v
       - name: Swift backup queue with mock transport
         run: python3 scripts/test_backup_portable.py
       - name: Backend and Google protocol fixtures (no external services)
-        run: /tmp/lumiq-test-env/bin/python -m unittest discover -s backup-server/tests -v
+        run: python3 -m unittest discover -s backup-server/tests -v
         env:
           PYTHONPATH: backup-server
       - name: Existing AI, Gemini and Sony portable regressions
         run: |
           python3 scripts/test_framing_portable.py
           python3 scripts/test_sony_portable.py
-          python3 -m unittest discover -s scripts/tests -p test_personal_cloud_ipa.py -v
+      - name: AI Worker unit tests
+        run: npm test --prefix ai-worker
   native:
     runs-on: macos-15
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          fetch-depth: 0
       - name: Xcode version and syntax
         run: |
           xcodebuild -version
-          find Lumiq LumiqTests -name '*.swift' -print0 | xargs -0 xcrun swiftc -frontend -parse
+          find src/ios tests -name '*.swift' -print0 | xargs -0 xcrun swiftc -frontend -parse
       - name: Native iOS XCTest suite
         run: |
           set -euo pipefail
           SIMULATOR_ID=$(xcrun simctl list devices available --json | python3 -c 'import json,sys; d=json.load(sys.stdin); print(next(v["udid"] for k,vs in d["devices"].items() if "iOS" in k for v in vs if "iPhone" in v["name"]))')
-          xcodebuild -project Lumiq.xcodeproj -scheme Lumiq -destination "platform=iOS Simulator,id=$SIMULATOR_ID" -resultBundlePath build/OwnerBackupTests.xcresult CODE_SIGNING_ALLOWED=NO test
-      - name: Unsigned iPhone archive
+          xcodebuild -project Lumiq.xcodeproj -scheme Lumiq -destination "platform=iOS Simulator,id=$SIMULATOR_ID" -resultBundlePath build/LumiqTests.xcresult CODE_SIGNING_ALLOWED=NO test
+      - name: Unsigned Release archive and public IPA
         if: ${{ !cancelled() }}
         run: |
           set -euo pipefail
           xcodebuild -project Lumiq.xcodeproj -scheme Lumiq -configuration Release -destination 'generic/platform=iOS' -archivePath build/Lumiq.xcarchive CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO archive
           test ! -f build/Lumiq.xcarchive/Products/Applications/Lumiq.app/CloudComposition.local.json
+          python3 scripts/package_public_ipa.py --app build/Lumiq.xcarchive/Products/Applications/Lumiq.app --output build/Lumiq-unsigned.ipa
+      - name: Non-secret Debug iPhone archive and IPA
+        run: |
+          set -euo pipefail
+          test ! -e LocalDeveloper/CloudComposition.local.json
+          xcodebuild -project Lumiq.xcodeproj -scheme Lumiq -configuration Debug -destination 'generic/platform=iOS' -archivePath build/Lumiq-PublicDebug.xcarchive CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO archive
+          python3 scripts/package_public_ipa.py --app build/Lumiq-PublicDebug.xcarchive/Products/Applications/Lumiq.app --output build/Lumiq-Debug-unsigned.ipa
+      - name: Private Debug packaging with mock credential only
+        run: env -u GEMINI_API_KEY python3 scripts/test_personal_cloud_native.py
   backend-container:
     runs-on: ubuntu-24.04
     timeout-minutes: 10

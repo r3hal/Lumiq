@@ -25,32 +25,36 @@ def serialize(value, level=0):
     return json.dumps(str(value))
 
 app_sources, test_sources, source_refs, test_refs, resource_refs, resources = [], [], [], [], [], []
-for path in sorted(ROOT.glob("Lumiq/**/*.swift")) + sorted(ROOT.glob("LumiqTests/*.swift")):
-    relative = str(path.relative_to(ROOT))
-    reference = add(relative, "PBXFileReference", lastKnownFileType="sourcecode.swift", path=relative, sourceTree="SOURCE_ROOT")
-    build = add("build:" + relative, "PBXBuildFile", fileRef=reference)
-    (test_sources if "LumiqTests/" in relative else app_sources).append(build)
-    (test_refs if "LumiqTests/" in relative else source_refs).append(reference)
+for pattern, builds, references in (("src/ios/**/*.swift", app_sources, source_refs),
+                                    ("tests/*.swift", test_sources, test_refs)):
+    for path in sorted(ROOT.glob(pattern)):
+        relative = path.relative_to(ROOT).as_posix()
+        reference = add(relative, "PBXFileReference", lastKnownFileType="sourcecode.swift", path=relative, sourceTree="SOURCE_ROOT")
+        builds.append(add("build:" + relative, "PBXBuildFile", fileRef=reference))
+        references.append(reference)
 
-for path, kind in [("Lumiq/Resources/Assets.xcassets", "folder.assetcatalog"), ("Lumiq/Resources/Fonts", "folder"), ("Lumiq/Resources/PrivacyInfo.xcprivacy", "text.xml"), ("Lumiq/Resources/IntelligenceSeed.json", "text.json")]:
+resource_dir = "src/ios/Resources"
+for name, kind in [("Assets.xcassets", "folder.assetcatalog"), ("Fonts", "folder"),
+                   ("PrivacyInfo.xcprivacy", "text.xml"), ("IntelligenceSeed.json", "text.json")]:
+    path = f"{resource_dir}/{name}"
     reference = add(path, "PBXFileReference", lastKnownFileType=kind, path=path, sourceTree="SOURCE_ROOT")
     resource_refs.append(reference)
     resources.append(add("build:" + path, "PBXBuildFile", fileRef=reference))
-resource_refs.append(add("info", "PBXFileReference", lastKnownFileType="text.plist.xml", path="Lumiq/Resources/Info.plist", sourceTree="SOURCE_ROOT"))
+resource_refs.append(add("info", "PBXFileReference", lastKnownFileType="text.plist.xml", path=f"{resource_dir}/Info.plist", sourceTree="SOURCE_ROOT"))
 app_product = add("app-product", "PBXFileReference", explicitFileType="wrapper.application", includeInIndex="0", path="Lumiq.app", sourceTree="BUILT_PRODUCTS_DIR")
 test_product = add("test-product", "PBXFileReference", explicitFileType="wrapper.cfbundle", includeInIndex="0", path="LumiqTests.xctest", sourceTree="BUILT_PRODUCTS_DIR")
 products = add("products", "PBXGroup", children=[app_product, test_product], name="Products", sourceTree="<group>")
 main_group = add("main-group", "PBXGroup", children=[
-    add("source-group", "PBXGroup", children=source_refs, name="Lumiq", sourceTree="<group>"),
+    add("source-group", "PBXGroup", children=source_refs, name="iOS", sourceTree="<group>"),
     add("resource-group", "PBXGroup", children=resource_refs, name="Resources", sourceTree="<group>"),
-    add("test-group", "PBXGroup", children=test_refs, name="LumiqTests", sourceTree="<group>"), products
+    add("test-group", "PBXGroup", children=test_refs, name="Tests", sourceTree="<group>"), products
 ], sourceTree="<group>")
 
 common = dict(SDKROOT="iphoneos", IPHONEOS_DEPLOYMENT_TARGET="17.0", SWIFT_VERSION="5.0",
               CLANG_ENABLE_MODULES="YES", CLANG_ENABLE_OBJC_ARC="YES", ENABLE_STRICT_OBJC_MSGSEND="YES",
               GCC_C_LANGUAGE_STANDARD="gnu17", SWIFT_STRICT_CONCURRENCY="minimal")
 app = dict(PRODUCT_NAME="$(TARGET_NAME)", PRODUCT_BUNDLE_IDENTIFIER="com.example.focal",
-           INFOPLIST_FILE="Lumiq/Resources/Info.plist", GENERATE_INFOPLIST_FILE="NO",
+           INFOPLIST_FILE=f"{resource_dir}/Info.plist", GENERATE_INFOPLIST_FILE="NO",
            ASSETCATALOG_COMPILER_APPICON_NAME="AppIcon", TARGETED_DEVICE_FAMILY="1",
            CODE_SIGN_STYLE="Automatic", CURRENT_PROJECT_VERSION="42", MARKETING_VERSION="3.1.0", VERSIONING_SYSTEM="apple-generic",
            SUPPORTED_PLATFORMS="iphoneos iphonesimulator", SUPPORTS_MACCATALYST="NO",
@@ -131,7 +135,7 @@ info = dict(CFBundleDevelopmentRegion="$(DEVELOPMENT_LANGUAGE)", CFBundleDisplay
             NSLocationWhenInUseUsageDescription="Lumiq uses your location only when you request it to estimate golden-hour light. Location is not uploaded or added to photos.",
             NSMotionUsageDescription="Lumiq uses phone motion to wait for a steady hold before automatic framing and to provide an optional level guide.",
             NSPhotoLibraryAddUsageDescription="Save the photos you choose from Lumiq to your iPhone photo library.")
-(ROOT / "Lumiq/Resources/Info.plist").write_bytes(plistlib.dumps(info))
+(ROOT / resource_dir / "Info.plist").write_bytes(plistlib.dumps(info))
 privacy = dict(NSPrivacyTracking=False, NSPrivacyTrackingDomains=[], NSPrivacyCollectedDataTypes=[dict(NSPrivacyCollectedDataType="NSPrivacyCollectedDataTypePhotosorVideos",
                     NSPrivacyCollectedDataTypeLinked=True,NSPrivacyCollectedDataTypeTracking=False,
                     NSPrivacyCollectedDataTypePurposes=["NSPrivacyCollectedDataTypePurposeAppFunctionality"]),
@@ -143,8 +147,8 @@ privacy = dict(NSPrivacyTracking=False, NSPrivacyTrackingDomains=[], NSPrivacyCo
                    dict(NSPrivacyAccessedAPIType="NSPrivacyAccessedAPICategoryFileTimestamp", NSPrivacyAccessedAPITypeReasons=["C617.1"]),
                    dict(NSPrivacyAccessedAPIType="NSPrivacyAccessedAPICategoryDiskSpace", NSPrivacyAccessedAPITypeReasons=["E174.1"])
                ])
-(ROOT / "Lumiq/Resources/PrivacyInfo.xcprivacy").write_bytes(plistlib.dumps(privacy))
-assets = ROOT / "Lumiq/Resources/Assets.xcassets"
+(ROOT / resource_dir / "PrivacyInfo.xcprivacy").write_bytes(plistlib.dumps(privacy))
+assets = ROOT / resource_dir / "Assets.xcassets"
 (assets / "Contents.json").write_text(json.dumps(dict(info=dict(author="xcode", version=1)), indent=2))
 (assets / "DemoScene.imageset/Contents.json").write_text(json.dumps(dict(images=[dict(filename="scene.jpg", idiom="universal")], info=dict(author="xcode", version=1)), indent=2))
 (assets / "AppIcon.appiconset/Contents.json").write_text(json.dumps(dict(images=[dict(filename="AppIcon.png", idiom="universal", platform="ios", size="1024x1024")], info=dict(author="xcode", version=1)), indent=2))
