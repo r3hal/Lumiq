@@ -19,7 +19,7 @@ struct AIShotSettingsView: View {
                 SecureField("App token (APP_TOKEN)",text:$token)
                 Button(testing ? "Testing…" : "Test server") { test() }.disabled(testing || server.isEmpty)
             } header: { Text("Lumiq AI server (recommended)") } footer: {
-                Text("Free Cloudflare Worker from the ai-server folder. It uses Gemini, Groq or Cloudflare's own free AI, whichever is available.")
+                Text("Free Cloudflare Worker from the ai-worker folder. It uses Gemini, Groq or Cloudflare's own free AI, whichever is available.")
             }
             Section {
                 SecureField("Gemini API key",text:$geminiKey)

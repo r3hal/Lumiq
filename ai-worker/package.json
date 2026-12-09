@@ -1,5 +1,5 @@
 {
-  "name": "lumiq-ai-server",
+  "name": "lumiq-ai-worker",
   "private": true,
   "type": "module",
   "scripts": {

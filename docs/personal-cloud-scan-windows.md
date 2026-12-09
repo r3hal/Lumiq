@@ -134,7 +134,7 @@ If your Codemagic plan/network cannot provide its documented temporary SSH acces
 
 ## Files and validation evidence
 
-Changed build files: codemagic.yaml, scripts/build_personal_cloud_ipa.py, scripts/test_personal_cloud_native.py, scripts/tests/test_personal_cloud_ipa.py, scripts/validate_structure.py and .github/workflows/cloud-composition-validation.yml. The example placeholder was restored; installation/Cloud Scan documentation points here. No Swift, entitlement, signing identity, bundle ID or camera-function source was edited.
+The build-tooling revision below updated Codemagic, the private IPA builder and tests, and the experimental cloud validation workflow. The current [Lumiq validation workflow](../.github/workflows/validation.yml) runs the private packaging checks.
 
 Build-tooling revision: `ca91b2074dacc0971eb5a6bb14064a582d04c9ab`. [GitHub Actions run 39027224680](https://github.com/r3hal/lumiq-private/actions/runs/39027224680) completed successfully on 2026-10-17. The subsequent delivery commit changes documentation only.
 
