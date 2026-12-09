@@ -17,8 +17,10 @@ collisions={name:paths for name,paths in declarations.items() if len(paths)>1}
 assert not collisions,f'Duplicate module-level type declarations: {collisions}'
 text=project.read_text()
 for p in app+tests: assert str(p.relative_to(ROOT)) in text,p
-for p in ROOT.rglob('*.json'):
- if '.git' not in p.parts: json.loads(p.read_text())
+json_paths=run('git','ls-files','--cached','--others','--exclude-standard','-z','--','*.json')
+for path in filter(None,json_paths.split('\0')):
+ p=ROOT/path
+ if p.is_file(): json.loads(p.read_text())
 for p in list((ROOT/'Lumiq/Resources').rglob('*.plist'))+list((ROOT/'Lumiq/Resources').rglob('*.xcprivacy')):
  plistlib.loads(p.read_bytes())
 for p in (ROOT/'Lumiq.xcodeproj').rglob('*.xcscheme'): ET.parse(p)
