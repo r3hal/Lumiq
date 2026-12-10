@@ -9,7 +9,7 @@ This is a native Android version of Lumiq, written in Kotlin with Jetpack Compos
 3. Open the APK on the phone. If Android asks, allow your browser or file manager to **Install unknown apps**. On Samsung this is under Settings › Apps › ⋮ › Special access › Install unknown apps.
 4. Open Lumiq and allow camera access.
 
-Every APK is signed with the same sideload key (`app/lumiq-sideload.keystore`), so a newer build installs over the old one and keeps your photos and settings. This key is only for personal sideloading. Do not use it for a Play Store release.
+Every APK is signed with the same private key, so a newer build installs over the old one and keeps your photos and settings. The key is never in this repository. GitHub Actions reads it from the secrets `LUMIQ_KEYSTORE` (the PKCS12 file as base64) and `LUMIQ_KEYSTORE_PASSWORD`; Codemagic reads the same two from the group `lumiq_signing`. For a local signed build, add `lumiq.keystore=<path to the .p12>` and `lumiq.keystorePassword=<password>` to `local.properties`. Without them, debug builds use the standard debug key and release builds are unsigned.
 
 ## Sony camera (Wi-Fi remote)
 
@@ -17,7 +17,7 @@ Every APK is signed with the same sideload key (`app/lumiq-sideload.keystore`), 
 
 ## In-app updates (GitHub Releases)
 
-Every push to `main` that changes `android/` runs [`.github/workflows/android-release.yml`](../.github/workflows/android-release.yml). It runs the unit tests and builds the release APK with the same sideload key. It then publishes `Lumiq-android.apk` and `Lumiq-android.apk.sha256` as a GitHub release tagged `android-b<versionCode>`. The versionCode is `100 + the workflow run number`, so every build is higher than the last. The build stops if the APK's package isn't `app.lumiq` or if its certificate isn't the one in `app/lumiq-sideload.keystore`.
+Every push to `main` that changes `android/` runs [`.github/workflows/android-release.yml`](../.github/workflows/android-release.yml). It runs the unit tests and builds the release APK with the same sideload key. It then publishes `Lumiq-android.apk` and `Lumiq-android.apk.sha256` as a GitHub release tagged `android-b<versionCode>`. The versionCode is `100 + the workflow run number`, so every build is higher than the last. The build stops if the APK's package isn't `app.lumiq` or if its certificate isn't the expected one (`EXPECTED_CERT_SHA256` in the workflow).
 
 When Lumiq starts, it quietly checks for a newer release. If it finds one, it shows **Update Now** / **Later**. Settings › Lumiq › **Check for Updates** runs the same check on demand. **Update Now** downloads the APK inside the app and shows progress. Before opening Android's installer, it verifies the file size, the SHA-256 (from GitHub's asset digest and the `.sha256` file), the package name, the versionCode and the signing certificate. Nothing installs without your confirmation in Android's prompt. Photos and settings are kept. Network, rate-limit, storage and checksum problems are reported with a Try Again button. A failed start-up check stays silent.
 

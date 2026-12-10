@@ -20,6 +20,15 @@ val builtInGroqKey: String = run {
     (local.getProperty("lumiq.groqKey") ?: System.getenv("LUMIQ_GROQ_KEY") ?: "").trim()
 }
 
+val releaseSigning: Pair<File, String>? = run {
+    val local = Properties()
+    val file = rootProject.file("local.properties")
+    if (file.exists()) file.inputStream().use { local.load(it) }
+    val path = (local.getProperty("lumiq.keystore") ?: System.getenv("LUMIQ_KEYSTORE_FILE") ?: "").trim()
+    val password = (local.getProperty("lumiq.keystorePassword") ?: System.getenv("LUMIQ_KEYSTORE_PASSWORD") ?: "").trim()
+    if (path.isEmpty() || password.isEmpty()) null else Pair(file(path).also { require(it.isFile) { "Signing key not found: $it" } }, password)
+}
+
 val ciVersionCode: Int? = System.getenv("LUMIQ_VERSION_CODE")?.trim()?.takeIf { it.isNotEmpty() }?.let {
     it.toIntOrNull()?.takeIf { code -> code in 1..2_100_000_000 } ?: error("LUMIQ_VERSION_CODE must be a positive integer, got '$it'")
 }
@@ -51,21 +60,24 @@ android {
     }
 
     signingConfigs {
-        create("sideload") {
-            storeFile = file("lumiq-sideload.keystore")
-            storePassword = "lumiq-sideload"
-            keyAlias = "lumiq"
-            keyPassword = "lumiq-sideload"
+        releaseSigning?.let { (keystore, password) ->
+            create("lumiq") {
+                storeFile = keystore
+                storeType = "PKCS12"
+                storePassword = password
+                keyAlias = "lumiq"
+                keyPassword = password
+            }
         }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("sideload")
+            signingConfig = signingConfigs.findByName("lumiq")
         }
         debug {
-            signingConfig = signingConfigs.getByName("sideload")
+            signingConfigs.findByName("lumiq")?.let { signingConfig = it }
         }
     }
 

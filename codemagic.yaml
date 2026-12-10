@@ -167,6 +167,7 @@ workflows:
       java: 17
       groups:
         - lumiq_ai   # holds the LUMIQ_GEMINI_KEY secret (built into the APK)
+        - lumiq_signing   # holds LUMIQ_KEYSTORE (base64) and LUMIQ_KEYSTORE_PASSWORD
     scripts:
       - name: Run Android unit tests
         script: |
@@ -179,6 +180,10 @@ workflows:
           set -euo pipefail
           cd android
           test -n "${LUMIQ_GEMINI_KEY:-}" || echo "WARNING: LUMIQ_GEMINI_KEY is not set; AI Shot will need setup in the app."
+          test -n "${LUMIQ_KEYSTORE:-}" && test -n "${LUMIQ_KEYSTORE_PASSWORD:-}" || { echo "Add LUMIQ_KEYSTORE and LUMIQ_KEYSTORE_PASSWORD to the lumiq_signing group."; exit 1; }
+          export LUMIQ_KEYSTORE_FILE="$CM_BUILD_DIR/lumiq-release.p12"
+          trap 'rm -f "$LUMIQ_KEYSTORE_FILE"' EXIT
+          printf '%s' "$LUMIQ_KEYSTORE" | base64 -d > "$LUMIQ_KEYSTORE_FILE"
           ./gradlew --no-daemon assembleRelease
           mkdir -p ../build
           cp app/build/outputs/apk/release/app-release.apk ../build/Lumiq-android.apk

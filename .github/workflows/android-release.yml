@@ -17,9 +17,9 @@ env:
   # Leave the LUMIQ_RELEASES_REPO variable unset to publish here (requires this repo to be public),
   # or set it to e.g. r3hal/lumiq-releases and add a LUMIQ_RELEASES_TOKEN secret that can write to it.
   RELEASES_REPO: ${{ vars.LUMIQ_RELEASES_REPO || github.repository }}
-  # SHA-256 of the certificate in android/app/lumiq-sideload.keystore. Installed copies only accept
+  # SHA-256 of the certificate in the LUMIQ_KEYSTORE secret. Installed copies only accept
   # updates signed with this certificate, so the build fails if the signing key ever changes.
-  EXPECTED_CERT_SHA256: d625d8a59c409a799c258d2a0eaa57ded0f8bd610eac1474db678f05d4aad837
+  EXPECTED_CERT_SHA256: cb7b41aadca336827674b9bedaa5c9ba0e3e24be9da382635b3f4fbe02636392
 jobs:
   release:
     runs-on: ubuntu-24.04
@@ -59,11 +59,22 @@ jobs:
           LUMIQ_GEMINI_KEY: ${{ secrets.LUMIQ_GEMINI_KEY }}
           # Optional: Groq, AI Shot's fast second AI when Gemini is slow or busy.
           LUMIQ_GROQ_KEY: ${{ secrets.LUMIQ_GROQ_KEY }}
+          # The signing key is never in the repository: a base64 PKCS12 file and its password.
+          LUMIQ_KEYSTORE: ${{ secrets.LUMIQ_KEYSTORE }}
+          LUMIQ_KEYSTORE_PASSWORD: ${{ secrets.LUMIQ_KEYSTORE_PASSWORD }}
         run: |
           if [ -z "${LUMIQ_GEMINI_KEY:-}" ]; then
             echo "::error::Add the repository secret LUMIQ_GEMINI_KEY (Settings > Secrets and variables > Actions). AI Shot needs it."
             exit 1
           fi
+          if [ -z "${LUMIQ_KEYSTORE:-}" ] || [ -z "${LUMIQ_KEYSTORE_PASSWORD:-}" ]; then
+            echo "::error::Add the repository secrets LUMIQ_KEYSTORE and LUMIQ_KEYSTORE_PASSWORD (Settings > Secrets and variables > Actions)."
+            exit 1
+          fi
+          export LUMIQ_KEYSTORE_FILE="$RUNNER_TEMP/lumiq-release.p12"
+          trap 'rm -f "$LUMIQ_KEYSTORE_FILE"' EXIT
+          printf '%s' "$LUMIQ_KEYSTORE" | base64 -d > "$LUMIQ_KEYSTORE_FILE"
+          unset LUMIQ_KEYSTORE
           ./gradlew --no-daemon assembleRelease
 
       - name: Verify package, versionCode and signing certificate
