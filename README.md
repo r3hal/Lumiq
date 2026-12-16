@@ -27,13 +27,17 @@ Lumiq е приложение за камера, което помага да п
 
 | Папка | Съдържание |
 |---|---|
-| `android/` | Приложение за Android (Kotlin, Jetpack Compose, CameraX) |
-| `Lumiq/` | Приложение за iPhone (SwiftUI) |
-| `ai-server/` | Сървър за AI Shot и обучението (Cloudflare Worker + D1) |
+| [`src/android/`](src/android/) | Приложение за Android (Kotlin, Jetpack Compose, CameraX) |
+| [`src/ios/`](src/ios/) | Изходен код на приложението за iPhone (SwiftUI) |
+| [`tests/`](tests/) | XCTest тестове за iPhone |
+| [`ai-worker/`](ai-worker/) | AI Shot и обучение (Cloudflare Worker + D1) |
+| [`backup-server/`](backup-server/) | Сървър за резервни копия на снимки |
+
+За разработка на iOS отворете [`Lumiq.xcodeproj`](Lumiq.xcodeproj/) в Xcode. Вижте ръководствата за [инсталиране на iPhone](docs/ios-sideloading.md), [компилиране на Android](src/android/README.md), [AI Worker](ai-worker/README.md) и [резервни копия](docs/photo-backup/setup.md).
 
 ### Инсталиране (Android)
 
-Изтеглете последния `.apk` файл от [Releases](../../releases) и го отворете на телефона. Следващите версии се инсталират от самото приложение.
+Изтеглете последния `.apk` файл от [Releases](https://github.com/r3hal/Lumiq/releases) и го отворете на телефона. Следващите версии се инсталират от самото приложение.
 
 ---
 
@@ -60,10 +64,16 @@ Lumiq is a camera app that helps you take better-composed photos. Its **AI Shot*
 
 | Folder | Contents |
 |---|---|
-| `android/` | Android app (Kotlin, Jetpack Compose, CameraX) |
-| `Lumiq/` | iPhone app (SwiftUI) |
-| `ai-server/` | Server for AI Shot and learning (Cloudflare Worker + D1) |
+| [`src/android/`](src/android/) | Android app (Kotlin, Jetpack Compose, CameraX) |
+| [`src/ios/`](src/ios/) | iPhone app source (SwiftUI) |
+| [`tests/`](tests/) | iPhone XCTest suite |
+| [`ai-worker/`](ai-worker/) | AI Shot and learning (Cloudflare Worker + D1) |
+| [`backup-server/`](backup-server/) | Photo backup service |
+
+Open [`Lumiq.xcodeproj`](Lumiq.xcodeproj/) in Xcode for iOS development. See the guides for [iPhone sideloading](docs/ios-sideloading.md), [Android builds](src/android/README.md), [AI Worker deployment](ai-worker/README.md), and [photo backup setup](docs/photo-backup/setup.md).
+
+Run `python3 scripts/generate_project.py` after adding, moving, or deleting Swift files. Run it with `--check` to verify the generated Xcode files locally. The [validation workflow](.github/workflows/validation.yml) runs the project checks and tests.
 
 ### Install (Android)
 
-Download the latest `.apk` from [Releases](../../releases) and open it on your phone. Later versions install from inside the app.
+Download the latest `.apk` from [Releases](https://github.com/r3hal/Lumiq/releases) and open it on your phone. Later versions install from inside the app.

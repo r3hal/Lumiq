@@ -168,20 +168,13 @@ workflows:
       groups:
         - lumiq_ai   # holds the LUMIQ_GEMINI_KEY secret (built into the APK)
     scripts:
-      - name: Run Android unit tests
+      - name: Test and build signed, installable release APK
         script: |
           set -euo pipefail
-          cd android
-          chmod +x gradlew
-          ./gradlew --no-daemon testReleaseUnitTest
-      - name: Build signed, installable release APK
-        script: |
-          set -euo pipefail
-          cd android
           test -n "${LUMIQ_GEMINI_KEY:-}" || echo "WARNING: LUMIQ_GEMINI_KEY is not set; AI Shot will need setup in the app."
-          ./gradlew --no-daemon assembleRelease
-          mkdir -p ../build
-          cp app/build/outputs/apk/release/app-release.apk ../build/Lumiq-android.apk
+          (cd src/android && ./gradlew --no-daemon testReleaseUnitTest assembleRelease)
+          mkdir -p build
+          cp src/android/app/build/outputs/apk/release/app-release.apk build/Lumiq-android.apk
     artifacts:
       - build/Lumiq-android.apk
 

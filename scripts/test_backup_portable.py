@@ -46,9 +46,9 @@ int lumiq_backup_hash_file(const char *path, char *hex, int64_t *size) {
 }
 ''')
     for name in ['BackupModels', 'BackupDiskStore', 'BackupNetworking', 'BackupEngine', 'BackupBackgroundSession']:
-        shutil.copyfile(ROOT/f'Lumiq/Backup/{name}.swift', app/f'{name}.swift')
+        shutil.copyfile(ROOT/f'src/ios/Backup/{name}.swift', app/f'{name}.swift')
     for name in ['PhotoBackupTests.swift']:
-        shutil.copyfile(ROOT/'LumiqTests'/name, tests/name)
+        shutil.copyfile(ROOT/'tests'/name, tests/name)
     env = os.environ.copy()
     env['SWIFTPM_MODULECACHE_OVERRIDE'] = str(work/'module-cache')
     print('Testing production backup core with local fixtures only:', work, flush=True)
