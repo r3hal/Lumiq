@@ -63,7 +63,6 @@ class CameraController(private val context: Context) : AIShotCamera {
     var exposureIndex by mutableStateOf(0); private set
     var exposureRange by mutableStateOf(0..0); private set
     var exposureStep by mutableStateOf(0.0); private set
-    var guide by mutableStateOf<GuideReading?>(null); private set
     var errorMessage by mutableStateOf<String?>(null)
 
     val previewView: PreviewView = PreviewView(context).apply {
@@ -85,11 +84,8 @@ class CameraController(private val context: Context) : AIShotCamera {
     private val sound by lazy { MediaActionSound().apply { load(MediaActionSound.SHUTTER_CLICK) } }
 
     @Volatile private var tracker: AIShotTracker? = null
-    @Volatile private var guideEnabled = false
     @Volatile private var mirroredFrames = false
     private val pendingSnapshot = AtomicReference<CompletableDeferred<CameraSnapshot?>?>(null)
-    private var liveGuide: LiveGuide? = null
-    private var lastGuideAt = 0L
 
     override val zoom: Double get() = zoomRatio
     override val minimumZoom: Double get() = minZoom
@@ -207,14 +203,12 @@ class CameraController(private val context: Context) : AIShotCamera {
         camera = null
         imageCapture = null
         isRunning = false
-        guide = null
         pendingSnapshot.getAndSet(null)?.complete(null)
     }
 
     fun release() {
         stop()
         scope.cancel()
-        analysisExecutor.execute { liveGuide?.close(); liveGuide = null }
         analysisExecutor.shutdown()
     }
 
@@ -268,11 +262,6 @@ class CameraController(private val context: Context) : AIShotCamera {
             return if (abs(ev) < 0.05) "±0" else String.format(java.util.Locale.US, "%+.1f", ev)
         }
 
-    fun setGuideEnabled(enabled: Boolean) {
-        guideEnabled = enabled
-        if (!enabled) guide = null
-    }
-
     override fun setAIShotTracker(tracker: AIShotTracker?) { this.tracker = tracker }
 
     override suspend fun snapshot(): CameraSnapshot? {
@@ -313,12 +302,13 @@ class CameraController(private val context: Context) : AIShotCamera {
     private fun analyze(image: ImageProxy) {
         try {
             val plane = image.planes.firstOrNull() ?: return
+            val activeTracker = tracker
+            val snapshotRequest = pendingSnapshot.getAndSet(null)
+            if (activeTracker == null && snapshotRequest == null) return
             val sampler = FrameSampler(
                 plane.buffer, plane.rowStride, plane.pixelStride, image.cropRect,
                 image.imageInfo.rotationDegrees, mirroredFrames,
             )
-            val snapshotRequest = pendingSnapshot.getAndSet(null)
-            val activeTracker = tracker
             if (snapshotRequest != null) {
                 val (w, h) = sampler.size(768)
                 val bitmap = sampler.bitmap(w, h)
@@ -329,18 +319,6 @@ class CameraController(private val context: Context) : AIShotCamera {
                 snapshotRequest.complete(CameraSnapshot(jpeg, sampler.luma(TRACK_WIDTH)))
             } else if (activeTracker != null) {
                 activeTracker.ingest(sampler.luma(TRACK_WIDTH))
-            }
-            val now = System.currentTimeMillis()
-            if (guideEnabled && activeTracker == null && now - lastGuideAt > 180) {
-                lastGuideAt = now
-                val (w, h) = sampler.size(360)
-                val small = sampler.bitmap(w, h)
-                val guideModel = liveGuide ?: LiveGuide().also { liveGuide = it }
-                val reading = guideModel.analyze(small)
-                small.recycle()
-                scope.launch { if (guideEnabled) guide = reading }
-            } else if (!guideEnabled && liveGuide != null) {
-                liveGuide?.reset()
             }
         } catch (_: Exception) {
         } finally {

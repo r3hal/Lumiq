@@ -62,7 +62,6 @@ fun SettingsScreen(app: AppState, onClose: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(24.dp),
         ) {
             SettingsSection("Camera") {
-                SettingToggle("Classic live guide", s.guide, "On-device rule-of-thirds guide", Glyph.Aperture) { s.updateGuide(it) }
                 RowSeparator()
                 SettingToggle("Grid", s.grid, glyph = Glyph.Grid) { s.updateGrid(it) }
                 RowSeparator()
@@ -143,7 +142,6 @@ private val FIELD_GUIDE = listOf(
         "Tap AI Shot and hold the phone still for a moment. The AI picks the best photo in view and marks it with a yellow box. " +
             "Follow the arrow to center it; Lumiq zooms in and shows Ready. Then press the shutter. Tap ↻ for a different shot, or long-press AI Shot to exit.",
     ),
-    Triple(Glyph.Grid, "Classic live guide", "An on-device guide that finds the main subject and helps you place it on a rule-of-thirds point. Turn it on in the ⋯ menu or Settings."),
     Triple(
         Glyph.Photo, "Camera",
         "Pinch to zoom, tap to focus, and use the lens buttons for 0.5×/1×/2×/5× when your phone has those cameras. " +

@@ -120,7 +120,6 @@ import app.lumiq.aishot.DeviceTilt
 import app.lumiq.aishot.LevelMath
 import app.lumiq.aishot.ShotOutcome
 import app.lumiq.aishot.AIShotOverlay
-import app.lumiq.aishot.drawPlus
 import app.lumiq.aishot.SettingsAdvice
 import androidx.compose.ui.text.style.TextOverflow
 import app.lumiq.aishot.SettingsAdviceLogic
@@ -178,13 +177,10 @@ fun CameraScreen(
         onDispose { aiShot.stop(); camera.stop(); sony.pause() }
     }
     LaunchedEffect(aspect) { if (granted && !useSony) camera.setAspect(aspect) }
-    LaunchedEffect(settings.guide, aiShot.phase.isActive) { camera.setGuideEnabled(settings.guide && !aiShot.phase.isActive) }
-    LaunchedEffect(camera.guide?.ready) { if (camera.guide?.ready == true) app.haptics.soft() }
 
     var showAspect by remember { mutableStateOf(false) }
     var showExposure by remember { mutableStateOf(false) }
     var showOptions by remember { mutableStateOf(false) }
-    var showAIMenu by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     var saved by remember { mutableStateOf(false) }
     var shots by remember { mutableIntStateOf(0) }
@@ -363,7 +359,6 @@ fun CameraScreen(
                     MenuDivider()
                     MenuRow("Grid", Glyph.Grid, checked = settings.grid) { settings.updateGrid(!settings.grid) }
                     MenuRow(if (useSony) "Level (phone camera)" else "Level", Glyph.Level, checked = settings.level) { settings.updateLevel(!settings.level) }
-                    MenuRow("Classic live guide", Glyph.Aperture, checked = settings.guide) { settings.updateGuide(!settings.guide) }
                     MenuDivider()
                     MenuRow("Settings", Glyph.Sliders) { showOptions = false; onOpenSettings() }
                 }
@@ -382,14 +377,18 @@ fun CameraScreen(
             if (useSony && sony.hasFrame) FrostSurface { SonyExposureLine(sony) }
         }
 
+        val hintTop = minOf(imageBottom, panelTop - strip)
         if (!useSony && camera.isRunning) {
-            Box(Modifier.align(Alignment.TopCenter).padding(top = minOf(imageBottom, panelTop - strip) - 48.dp)) {
+            Box(
+                Modifier.align(Alignment.TopCenter).height(hintTop).padding(bottom = 4.dp),
+                contentAlignment = Alignment.BottomCenter,
+            ) {
                 LensPill(camera) { aiShot.stop(); camera.flip() }
             }
         }
         if (!useSony) {
             Column(
-                Modifier.align(Alignment.TopCenter).padding(top = minOf(imageBottom, panelTop - strip)).fillMaxWidth().height(strip).padding(horizontal = 20.dp),
+                Modifier.align(Alignment.TopCenter).padding(top = hintTop).fillMaxWidth().height(strip).padding(horizontal = 20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
             ) {
                 HintPill(app)
@@ -406,13 +405,10 @@ fun CameraScreen(
                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) { LibraryThumbnail(app, enabled = !busy, onClick = onOpenLibrary) }
                 ShutterButton(enabled = canShoot, busy = busy, ready = aiShot.phase == AIShotModel.Phase.Ready, onClick = ::shoot)
                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
-                    Box {
-                        AIShotButton(aiShot.phase, enabled = aiAvailable && !busy, onClick = ::aiShotTapped, onLongClick = { showAIMenu = true })
-                        LumiqMenu(showAIMenu, onDismiss = { showAIMenu = false }) {
-                            if (aiShot.phase.isActive) MenuRow("Exit AI Shot", Glyph.Close) { showAIMenu = false; aiShot.stop(ShotOutcome.Cancelled) }
-                            MenuRow("Classic live guide", Glyph.Aperture, checked = settings.guide) { settings.updateGuide(!settings.guide) }
-                        }
-                    }
+                    AIShotButton(
+                        aiShot.phase, enabled = aiAvailable && !busy, onClick = ::aiShotTapped,
+                        onLongClick = if (aiShot.phase.isActive) ({ aiShot.stop(ShotOutcome.Cancelled) }) else null,
+                    )
                 }
             }
         }
@@ -450,7 +446,7 @@ private fun Viewfinder(app: AppState, showExposure: Boolean, saved: Boolean, sav
         if (settings.grid || aiShot.phase.isActive) GridOverlay()
         val tilt = rememberDeviceTilt(settings.level || aiShot.phase.isActive)
         if (settings.level && !aiShot.phase.isActive) LevelOverlay(tilt)
-        if (aiShot.phase.isActive) AIShotOverlay(aiShot, tilt, topInset = topInset) else if (settings.guide) ClassicGuideOverlay(camera.guide, topInset)
+        if (aiShot.phase.isActive) AIShotOverlay(aiShot, tilt, topInset = topInset)
         focusPoint?.let { p ->
             Canvas(Modifier.fillMaxSize()) {
                 val s = 64.dp.toPx()
@@ -533,55 +529,14 @@ private fun rememberDeviceTilt(active: Boolean): DeviceTilt {
 }
 
 @Composable
-private fun ClassicGuideOverlay(reading: GuideReading?, topInset: Dp) {
-    Box(Modifier.fillMaxSize()) {
-        Canvas(Modifier.fillMaxSize()) {
-            val r = reading ?: return@Canvas
-            val target = Offset((r.targetX * size.width).toFloat(), (r.targetY * size.height).toFloat())
-            val ready = r.ready
-            val s = r.subject
-            if (s != null) {
-                val left = (s.x * size.width).toFloat()
-                val top = (s.y * size.height).toFloat()
-                val w = (s.width * size.width).toFloat()
-                val h = (s.height * size.height).toFloat()
-                drawRoundRect(Color.White.copy(alpha = 0.75f), Offset(left, top), Size(w, h), CornerRadius(10.dp.toPx()), style = Stroke(1.5.dp.toPx()))
-                val center = Offset(left + w / 2, top + h / 2)
-                if (!ready) drawLine(Palette.yellow.copy(alpha = 0.7f), center, target, 1.2.dp.toPx())
-                drawPlus(center, 6.dp.toPx(), Palette.mint, 2.dp.toPx())
-            }
-            drawCircle(if (ready) Palette.yellow else Color.White.copy(alpha = 0.85f), 14.dp.toPx(), target, style = Stroke(2.dp.toPx()))
-        }
-        val label = reading?.label
-        if (reading?.subject != null && label != null) {
-            Box(Modifier.align(Alignment.TopCenter).padding(top = topInset + 12.dp)) {
-                Pill {
-                    Text(label + if (reading.technique.isNotEmpty()) " · ${reading.technique}" else "", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                }
-            }
-        }
-    }
-}
-
-@Composable
 private fun HintPill(app: AppState) {
     val aiShot = app.aiShot
     val sonyOffline = app.cameraSource == CameraSource.Sony && !app.sony.hasFrame
-    val show = aiShot.phase.isActive || app.settings.guide || sonyOffline || app.cameraSource == CameraSource.Sony || app.camera.isRunning
+    val show = aiShot.phase.isActive || app.cameraSource == CameraSource.Sony || app.camera.isRunning
     if (!show) return
     Box(Modifier.animateContentSize(), contentAlignment = Alignment.Center) {
         when {
             aiShot.phase.isActive -> AIShotInstruction(aiShot)
-            app.settings.guide -> {
-                val reading = app.camera.guide
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Box(Modifier.size(7.dp).clip(CircleShape).background(if (reading?.ready == true) Palette.yellow else Palette.mint))
-                    Text(
-                        reading?.instruction ?: "Looking for a subject…", color = Color.White, fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium, textAlign = TextAlign.Center, maxLines = 2,
-                    )
-                }
-            }
             sonyOffline -> Text(
                 app.sony.message ?: if (app.sony.state == SonyRemoteCamera.State.Connecting || app.sony.state == SonyRemoteCamera.State.Reconnecting) "Connecting to the Sony…" else "Connect a Sony camera",
                 color = Palette.muted, fontSize = 12.sp, textAlign = TextAlign.Center, maxLines = 2,
@@ -738,7 +693,7 @@ private fun ShutterButton(enabled: Boolean, busy: Boolean, ready: Boolean, onCli
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun AIShotButton(phase: AIShotModel.Phase, enabled: Boolean, onClick: () -> Unit, onLongClick: () -> Unit) {
+private fun AIShotButton(phase: AIShotModel.Phase, enabled: Boolean, onClick: () -> Unit, onLongClick: (() -> Unit)?) {
     val searching = phase == AIShotModel.Phase.Finding || phase == AIShotModel.Phase.Aiming || phase == AIShotModel.Phase.Zooming
     val idle = phase == AIShotModel.Phase.Idle
     val spin = rememberInfiniteTransition(label = "finding")
@@ -756,7 +711,7 @@ private fun AIShotButton(phase: AIShotModel.Phase, enabled: Boolean, onClick: ()
             .border(if (idle) 1.5.dp else 0.5.dp, if (idle) Palette.accent.copy(alpha = 0.8f) else Palette.frostEdge, CircleShape)
             .combinedClickable(
                 enabled = enabled, onClickLabel = when { idle -> "AI Shot"; searching -> "Cancel AI Shot"; else -> "Find a new shot" },
-                onClick = onClick, onLongClick = onLongClick,
+                onClick = onClick, onLongClick = onLongClick, onLongClickLabel = "Exit AI Shot",
             )
             .alpha(if (enabled) 1f else 0.5f),
         contentAlignment = Alignment.Center,

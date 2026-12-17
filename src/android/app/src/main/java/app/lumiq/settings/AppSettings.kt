@@ -18,7 +18,6 @@ class AppSettings(context: Context) {
     private fun bool(key: String, default: Boolean) = prefs.getBoolean(key, default)
     private fun save(key: String, value: Boolean) = prefs.edit().putBoolean(key, value).apply()
 
-    var guide by mutableStateOf(bool("camera.guide", false)); private set
     var grid by mutableStateOf(bool("camera.grid", false)); private set
     var level by mutableStateOf(bool("camera.level", false)); private set
     var shutterSound by mutableStateOf(bool("camera.sound", false)); private set
@@ -32,7 +31,6 @@ class AppSettings(context: Context) {
         FlashMode.entries.firstOrNull { it.name == prefs.getString("camera.flash", null) } ?: FlashMode.Off,
     ); private set
 
-    fun updateGuide(v: Boolean) { guide = v; save("camera.guide", v) }
     fun updateGrid(v: Boolean) { grid = v; save("camera.grid", v) }
     fun updateLevel(v: Boolean) { level = v; save("camera.level", v) }
     fun updateShutterSound(v: Boolean) { shutterSound = v; save("camera.sound", v) }
