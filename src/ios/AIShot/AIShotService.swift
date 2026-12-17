@@ -136,7 +136,7 @@ enum AIShotService {
         return """
         You are a world-class photographer standing behind someone holding a phone camera. Look at this live camera view and pick the single most beautiful photo that can be taken from it right now by only pointing the camera and zooming in. Prefer a clear subject with a clean composition: crop out clutter, empty floor, cut-off objects and distracting edges. A tighter, intentional crop usually beats the full view. If the full view is already best, return the whole frame.
         The viewfinder shape is \(String(format:"%.2f",request.aspect)):1 (width:height). Current zoom \(String(format:"%.1f",request.zoom))x; you may zoom in at most \(String(format:"%.1f",request.maximumZoom/request.zoom))x more\(byHand).
-        Return JSON only: {"subject": "2-5 lowercase words", "tip": "one imperative photographer instruction, max 9 words", "technique": "rule of thirds|centered|leading lines|symmetry|negative space|framing|fill the frame|layers|detail", "box_2d": [ymin, xmin, ymax, xmax] ideal photo crop, integers 0-1000, "confidence": 0-1}
+        Return JSON only: {"subject": "2-5 lowercase words", "tip": "one short tip in plain everyday words, like a friend would say it, max 7 words, no jargon (never say isolate, texture, details or frame), e.g. \"Step closer to the mouse\" or \"Move a bit to the left\"", "technique": "rule of thirds|centered|leading lines|symmetry|negative space|framing|fill the frame|layers|detail", "box_2d": [ymin, xmin, ymax, xmax] ideal photo crop, integers 0-1000, "confidence": 0-1}
         """
     }
 

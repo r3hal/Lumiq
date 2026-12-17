@@ -11,7 +11,7 @@ Prefer a clear subject with a clean composition: crop out clutter, empty floor, 
 Return JSON only:
 {
   "subject": short lowercase description of what the photo is about, 2-5 words (e.g. "bed texture and garments", "woman by the window", "door and light"),
-  "tip": one short photographer instruction, max 9 words, imperative (e.g. "Isolate the textures. Focus on the details."),
+  "tip": one short tip in plain everyday words, like a friend would say it, max 7 words, no jargon (never say isolate, texture, details or frame) (e.g. "Step closer to the mouse", "Move a bit to the left"),
   "technique": one of ${JSON.stringify(TECHNIQUES)},
   "box_2d": [ymin, xmin, ymax, xmax] of the ideal photo crop in this image, integers 0-1000,
   "confidence": 0-1

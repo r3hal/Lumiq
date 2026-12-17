@@ -359,10 +359,6 @@ fun CameraScreen(
                         if (!sony.isConnected) onOpenSony()
                     }
                     MenuDivider()
-                    if (!useSony && camera.hasFrontAndBack) {
-                        MenuRow(if (camera.isFront) "Back camera" else "Front camera", Glyph.Flip) { showOptions = false; aiShot.stop(); camera.flip() }
-                        MenuDivider()
-                    }
                     MenuRow("Grid", Glyph.Grid, checked = settings.grid) { settings.updateGrid(!settings.grid) }
                     MenuRow(if (useSony) "Level (phone camera)" else "Level", Glyph.Level, checked = settings.level) { settings.updateLevel(!settings.level) }
                     MenuRow("Classic live guide", Glyph.Aperture, checked = settings.guide) { settings.updateGuide(!settings.guide) }
@@ -379,10 +375,12 @@ fun CameraScreen(
         ) {
             HintPill(app)
             if (aiShot.phase.isLocked) ShotProgress(aiShot)
-            Box(Modifier.height(36.dp), contentAlignment = Alignment.Center) {
-                if (useSony) {
-                    if (sony.hasFrame) FrostSurface { SonyExposureLine(sony) }
-                } else if (camera.isRunning) LensPill(camera)
+            if (useSony && sony.hasFrame) FrostSurface { SonyExposureLine(sony) }
+        }
+
+        if (!useSony && camera.isRunning) {
+            Box(Modifier.align(Alignment.TopCenter).padding(top = minOf(imageBottom, panelTop - middle) - 48.dp)) {
+                LensPill(camera) { aiShot.stop(); camera.flip() }
             }
         }
 
@@ -558,7 +556,7 @@ private fun HintPill(app: AppState) {
     val sonyOffline = app.cameraSource == CameraSource.Sony && !app.sony.hasFrame
     val show = aiShot.phase.isActive || app.settings.guide || sonyOffline || app.cameraSource == CameraSource.Sony || app.camera.isRunning
     if (!show) return
-    FrostSurface(Modifier.animateContentSize()) {
+    Box(Modifier.animateContentSize(), contentAlignment = Alignment.Center) {
         when {
             aiShot.phase.isActive -> AIShotInstruction(aiShot)
             app.settings.guide -> {
@@ -629,7 +627,7 @@ private fun ExposureStrip(camera: CameraController) {
 }
 
 @Composable
-private fun LensPill(camera: CameraController) {
+private fun LensPill(camera: CameraController, onFlip: () -> Unit) {
     val stops = camera.zoomStops
     val closest = stops.minByOrNull { abs(it - camera.zoomRatio) } ?: 1.0
     Row(
@@ -650,6 +648,13 @@ private fun LensPill(camera: CameraController) {
                     fontSize = 12.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                 )
             }
+        }
+        if (camera.hasFrontAndBack) {
+            Box(Modifier.padding(horizontal = 4.dp).size(1.dp, 18.dp).background(Palette.text.copy(alpha = 0.3f)))
+            Box(
+                Modifier.size(30.dp).clip(CircleShape).clickable(onClickLabel = if (camera.isFront) "Back camera" else "Front camera", onClick = onFlip),
+                contentAlignment = Alignment.Center,
+            ) { GlyphIcon(Glyph.Flip, Palette.text, 16.dp) }
         }
     }
 }
