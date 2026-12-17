@@ -284,6 +284,7 @@ fun CameraScreen(
         var width = maxWidth
         var height = (width.value / viewAspect).toFloat().dp
         if (height > fullHeight) { height = fullHeight; width = (height.value * viewAspect).toFloat().dp }
+        if (!useSony && height < panelTop - statusBar) { height = panelTop - statusBar; width = maxWidth }
         val sonyArea = (panelTop - statusBar).coerceAtLeast(120.dp)
         var turnedWidth = sonyArea
         if (sideways) {
