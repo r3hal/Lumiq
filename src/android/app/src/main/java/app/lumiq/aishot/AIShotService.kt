@@ -67,7 +67,7 @@ object AIShotLogic {
             "The viewfinder shape is ${fmt(r.aspect, 2)}:1 (width:height). Current zoom ${fmt(r.zoom, 1)}x; you may zoom in at most " +
             "${fmt(r.maximumZoom / r.zoom, 1)}x more" +
             (if (r.zoomsByHand) " (this is a camera whose lens the photographer zooms by hand)" else "") + ".\n" +
-            "Return JSON only: {\"subject\": \"2-5 lowercase words\", \"tip\": \"one imperative photographer instruction, max 9 words\", " +
+            "Return JSON only: {\"subject\": \"2-5 lowercase words\", \"tip\": \"one short tip in plain everyday words, like a friend would say it, max 7 words, no jargon (never say isolate, texture, details or frame), e.g. \"Step closer to the mouse\" or \"Move a bit to the left\"\", " +
             "\"technique\": \"rule of thirds|centered|leading lines|symmetry|negative space|framing|fill the frame|layers|detail\", " +
             "\"box_2d\": [ymin, xmin, ymax, xmax] ideal photo crop, integers 0-1000, \"confidence\": 0-1}" +
             (if (r.guidance.isEmpty()) "" else "\nWhat Lumiq users have chosen recently (apply when relevant):\n" + r.guidance.joinToString("\n") { "- $it" }) +
