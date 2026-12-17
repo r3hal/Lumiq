@@ -65,12 +65,16 @@ class CameraController(private val context: Context) : AIShotCamera {
     var exposureStep by mutableStateOf(0.0); private set
     var errorMessage by mutableStateOf<String?>(null)
 
+    @Volatile private var previewAspect = 0.0
     val previewView: PreviewView = PreviewView(context).apply {
         implementationMode = PreviewView.ImplementationMode.COMPATIBLE
         scaleType = PreviewView.ScaleType.FILL_CENTER
         outlineProvider = android.view.ViewOutlineProvider.BOUNDS
         clipToOutline = true
         clipChildren = true
+        addOnLayoutChangeListener { _, left, top, right, bottom, _, _, _, _ ->
+            if (bottom > top) previewAspect = (right - left).toDouble() / (bottom - top)
+        }
     }
 
     private val scope = MainScope()
@@ -307,7 +311,7 @@ class CameraController(private val context: Context) : AIShotCamera {
             if (activeTracker == null && snapshotRequest == null) return
             val sampler = FrameSampler(
                 plane.buffer, plane.rowStride, plane.pixelStride, image.cropRect,
-                image.imageInfo.rotationDegrees, mirroredFrames,
+                image.imageInfo.rotationDegrees, mirroredFrames, previewAspect,
             )
             if (snapshotRequest != null) {
                 val (w, h) = sampler.size(768)

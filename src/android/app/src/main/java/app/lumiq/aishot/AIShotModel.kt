@@ -82,7 +82,7 @@ class AIShotModel(private val config: AIShotConfig, private val haptics: Haptics
     private val readyExit = 0.085
     private val zoomWhenWithin = 0.12
     private val readyHold = 0.35
-    private val pinExit = 0.15
+    private var lastZoom = 1.0
 
     init {
         tracker.onObservation = { observation, generation -> observe(observation, generation) }
@@ -106,8 +106,9 @@ class AIShotModel(private val config: AIShotConfig, private val haptics: Haptics
         job = scope.launch {
             try {
                 val snapshot = camera.snapshot() ?: run { fail(AIShotError.NoFrame.userMessage); return@launch }
-                val request = AIShotRequest(snapshot.jpeg, previewAspect, zoom, minimum, max(zoom, maximum), learning?.guidance.orEmpty(), camera.zoomsByHand, camera.settingsContext(intent))
-                startZoom = zoom; aspect = previewAspect
+                val visibleAspect = if (camera.zoomsByHand) previewAspect else snapshot.luma.width.toDouble() / snapshot.luma.height
+                val request = AIShotRequest(snapshot.jpeg, visibleAspect, zoom, minimum, max(zoom, maximum), learning?.guidance.orEmpty(), camera.zoomsByHand, camera.settingsContext(intent))
+                startZoom = zoom; aspect = visibleAspect
                 val result = withContext(Dispatchers.IO) { service.suggest(request) }
                 ensureActive()
                 lock(result, snapshot.luma, zoom)
@@ -137,13 +138,14 @@ class AIShotModel(private val config: AIShotConfig, private val haptics: Haptics
     private fun lock(s: AIShotSuggestion, reference: LumaFrame, zoom: Double) {
         suggestion = s
         lockedAt = now(); readyAt = null; reported = false
-        trackedZoom = zoom; zoomRequested = false; centeredSince = null; lowConfidenceSince = null
+        lastZoom = zoom; trackedZoom = zoom; zoomRequested = false; centeredSince = null; lowConfidenceSince = null
         frame = s.frame
         resetSmoothing(s.frame)
         zoomedIn = false; targetPinned = false
-        instruction = s.tip
+        instruction = if (camera?.zoomsByHand == true) s.tip else phoneTip(s.tip, zoomed = false)
         if (isWholeView(s, zoom)) {
             tracker.stop(); token = -1
+            if (camera?.zoomsByHand == false) instruction = phoneTip(s.tip, zoomed = true)
             targetPinned = true
             phase = Phase.Ready; direction = null
             readyAt = lockedAt
@@ -151,6 +153,7 @@ class AIShotModel(private val config: AIShotConfig, private val haptics: Haptics
             return
         }
         phase = Phase.Aiming
+        updateDirection(s.frame.midX - 0.5, s.frame.midY - 0.5, lockedAt)
         haptics.success()
         token = tracker.track(trackedPart(s.frame), reference)
     }
@@ -164,9 +167,15 @@ class AIShotModel(private val config: AIShotConfig, private val haptics: Haptics
 
         val zoomRatio = camera.zoom / max(0.01, trackedZoom)
         if (abs(zoomRatio - 1) > 0.02) {
-            if (zoomSettleUntil == 0.0) zoomSettleUntil = now + 0.3
+            // The zoom animation lasts longer than 300 ms. Don't re-seed on an intermediate frame.
+            if (zoomSettleUntil == 0.0 || abs(camera.zoom - lastZoom) > 0.001) {
+                lastZoom = camera.zoom
+                zoomSettleUntil = now + 0.15
+            }
             if (now < zoomSettleUntil) return
             zoomSettleUntil = 0.0
+            centeredSince = null
+            lowConfidenceSince = null
             val scaled = rescale(current, zoomRatio)
             trackedZoom = camera.zoom
             frame = scaled
@@ -176,7 +185,10 @@ class AIShotModel(private val config: AIShotConfig, private val haptics: Haptics
             return
         }
 
+        zoomSettleUntil = 0.0
+        if (phase == Phase.Zooming && now - zoomStartedAt < 1.2) return
         if (observation == null || observation.confidence < 0.3) {
+            centeredSince = null
             if (lowConfidenceSince == null) lowConfidenceSince = now
             if (now - (lowConfidenceSince ?: now) > 1.5) fail("Lost the shot. Tap ↻ to find a new one.")
             return
@@ -199,24 +211,28 @@ class AIShotModel(private val config: AIShotConfig, private val haptics: Haptics
 
         val zoomStep = min(s.zoom, camera.maximumZoom) / max(0.01, camera.zoom)
         val zoomWithin = max(0.025, min(zoomWhenWithin, readyExit * 0.8 / max(1.0, zoomStep)))
-        if (needsZoom && !zoomRequested && offset < zoomWithin) {
+        // The filtered frame can still be centered after the subject has moved past it.
+        val measuredOffset = max(abs(measured.midX - 0.5), abs(measured.midY - 0.5))
+        if (needsZoom && !zoomRequested && max(offset, measuredOffset) < zoomWithin) {
             zoomRequested = true; zoomStartedAt = now
             phase = Phase.Zooming; direction = null
             zoomedIn = true; targetPinned = true
+            instruction = "Hold steady"
             camera.setZoom(min(s.zoom, camera.maximumZoom))
             return
         }
 
-        if (zoomedIn) targetPinned = if (targetPinned) offset < pinExit else offset < readyExit
-
+        // The pre-zoom centering tolerance allows up to 6.8% offset at the final zoom.
+        val centered = offset < (if (zoomedIn) readyExit * 0.8 else readyEnter)
         val zoomDone = !needsZoom || zoomRequested
         if (phase == Phase.Zooming && now - zoomStartedAt > 1.2) phase = Phase.Aiming
         if (phase == Phase.Ready) {
             if (offset > readyExit) { phase = Phase.Aiming; centeredSince = null }
-        } else if (zoomDone && offset < readyEnter) {
+        } else if (zoomDone && centered) {
             if (centeredSince == null) centeredSince = now
             if (now - (centeredSince ?: now) >= readyHold) {
-                phase = Phase.Ready; instruction = s.tip; direction = null
+                phase = Phase.Ready; direction = null
+                instruction = if (camera.zoomsByHand) s.tip else phoneTip(s.tip, zoomedIn)
                 if (readyAt == null) readyAt = now
                 haptics.medium()
                 val handZoom = s.zoom / max(0.01, camera.zoom)
@@ -230,6 +246,10 @@ class AIShotModel(private val config: AIShotConfig, private val haptics: Haptics
             centeredSince = null
         }
 
+        if (zoomedIn) {
+            targetPinned = phase == Phase.Ready || centered
+            if (phase == Phase.Aiming) instruction = if (targetPinned) "Hold steady" else "Follow the arrow"
+        }
         if (phase == Phase.Aiming) updateDirection(dx, dy, now)
     }
 
@@ -281,6 +301,11 @@ class AIShotModel(private val config: AIShotConfig, private val haptics: Haptics
 
     companion object {
         const val HAND_ZOOM_LIMIT = 4.0
+
+        internal fun phoneTip(tip: String, zoomed: Boolean): String =
+            if (tip.contains(Regex("\\bzoom(?:ing)?\\b", RegexOption.IGNORE_CASE))) {
+                if (zoomed) "Hold steady and tap the shutter" else "Center the yellow box"
+            } else tip
 
         fun trackedPart(frame: NRect): NRect {
             val w = max(0.12, frame.width * 0.65)

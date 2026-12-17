@@ -16,10 +16,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.ui.layout.Layout
+import kotlin.math.roundToInt
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -42,19 +42,21 @@ import app.lumiq.ui.Glyph
 import app.lumiq.ui.GlyphIcon
 import app.lumiq.ui.Palette
 import app.lumiq.ui.Pill
-import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.hypot
 
 @Composable
-fun AIShotOverlay(model: AIShotModel, tilt: DeviceTilt, modifier: Modifier = Modifier, topInset: Dp = 0.dp, showHorizon: Boolean = true) {
+fun AIShotOverlay(model: AIShotModel, tilt: DeviceTilt, modifier: Modifier = Modifier, topInset: Dp = 0.dp, phonePreview: Boolean = true, bottomInset: Dp = 0.dp) {
     val phase = model.phase
-    val pulse = rememberInfiniteTransition(label = "finding")
-    val breathe by pulse.animateFloat(0.94f, 1.06f, infiniteRepeatable(tween(800), RepeatMode.Reverse), label = "breathe")
+    val findingSony = phase == AIShotModel.Phase.Finding && !phonePreview
+    val pulse = if (findingSony) rememberInfiniteTransition(label = "finding").animateFloat(
+        0.94f, 1.06f, infiniteRepeatable(tween(800), RepeatMode.Reverse), label = "breathe",
+    ) else null
     Box(modifier.fillMaxSize()) {
         Canvas(Modifier.fillMaxSize()) {
             val center = Offset(size.width / 2, size.height / 2)
-            if (phase == AIShotModel.Phase.Finding) {
+            if (pulse != null) {
+                val breathe = pulse.value
                 val side = size.width * 0.42f
                 scale(breathe, center) {
                     drawBrackets(Offset(center.x - side / 2, center.y - side / 2), Size(side, side), Palette.yellow.copy(alpha = 0.55f + 0.45f * (breathe - 0.94f) / 0.12f))
@@ -87,12 +89,30 @@ fun AIShotOverlay(model: AIShotModel, tilt: DeviceTilt, modifier: Modifier = Mod
                         pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 5.dp.toPx())),
                     )
                 }
-                drawPlus(target, 8.dp.toPx(), Palette.yellow, 2.dp.toPx())
+                if (!phonePreview) drawPlus(target, 8.dp.toPx(), Palette.yellow, 2.dp.toPx())
             }
-            if (phase.isActive) drawLevelReticle(center, tilt, ready, if (pinned) Palette.mint else Color.White, showHorizon)
+            if (phase.isActive) drawLevelReticle(center, tilt, ready, if (pinned) Palette.mint else Color.White, phonePreview)
         }
         if (phase.isLocked) {
-            Box(Modifier.align(Alignment.TopCenter).padding(top = topInset + 12.dp)) { ShotPill(model) }
+            val frame = model.frame
+            val aiming = phonePreview && phase == AIShotModel.Phase.Aiming && !model.targetPinned
+            val follow = frame?.takeIf { aiming && !model.zoomedIn && it.width < 0.85 }
+            Layout(
+                content = { ShotPill(model, if (aiming) model.direction else null) },
+                modifier = Modifier.fillMaxSize(),
+            ) { children, constraints ->
+                val w = constraints.maxWidth
+                val h = constraints.maxHeight
+                val gap = 8.dp.roundToPx()
+                val label = children.single().measure(constraints.copy(minWidth = 0, minHeight = 0, maxWidth = (w - 2 * gap).coerceAtLeast(0)))
+                val top = topInset.roundToPx() + 12.dp.roundToPx()
+                val bottom = h - bottomInset.roundToPx()
+                val x = ((follow?.midX ?: 0.5) * w - label.width / 2.0).roundToInt()
+                val y = if (follow == null) top else labelTop(follow, h, top, bottom, label.height, gap)
+                layout(w, h) {
+                    label.place(x.coerceIn(gap, maxOf(gap, w - label.width - gap)), y)
+                }
+            }
         }
     }
 }
@@ -116,12 +136,27 @@ private fun DrawScope.drawLevelReticle(center: Offset, tilt: DeviceTilt, ready: 
     else drawPlus(center, 8.dp.toPx(), plusColor, 2.dp.toPx())
 }
 
+internal fun labelTop(frame: NRect, height: Int, top: Int, bottom: Int, labelHeight: Int, gap: Int): Int {
+    val below = (frame.maxY * height).roundToInt() + gap
+    val above = (frame.y * height).roundToInt() - gap - labelHeight
+    val last = maxOf(top, bottom - labelHeight)
+    return when {
+        below <= last -> maxOf(top, below)
+        above >= top -> minOf(above, last)
+        else -> top
+    }
+}
+
 @Composable
-private fun ShotPill(model: AIShotModel) {
+private fun ShotPill(model: AIShotModel, direction: Vec?) {
     Pill(Modifier.animateContentSize()) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(model.suggestion?.subject ?: "your shot", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (model.phase == AIShotModel.Phase.Ready) {
+            Text(model.suggestion?.subject ?: "your shot", modifier = Modifier.weight(1f, fill = false), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (direction != null) {
+                Box(Modifier.width(1.dp).height(12.dp).background(Color.White.copy(alpha = 0.35f)))
+                val angle = Math.toDegrees(atan2(direction.dx, -direction.dy)).toFloat()
+                GlyphIcon(Glyph.Arrow, Color.White, 14.dp, rotation = angle)
+            } else if (model.phase == AIShotModel.Phase.Ready) {
                 Box(Modifier.width(1.dp).height(12.dp).background(Color.White.copy(alpha = 0.35f)))
                 Text("Ready", color = Palette.yellow, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             }

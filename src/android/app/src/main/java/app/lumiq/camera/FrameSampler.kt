@@ -7,6 +7,15 @@ import java.nio.ByteBuffer
 import kotlin.math.max
 import kotlin.math.roundToInt
 
+// PreviewView uses FILL_CENTER. Sample the same visible area for both the AI and its tracker.
+internal class PreviewCrop(source: Double, preview: Double) {
+    val aspect = if (preview > 0.0) preview else source
+    private val width = minOf(1.0, aspect / source)
+    private val height = minOf(1.0, source / aspect)
+    fun x(u: Double) = if (width == 1.0) u else 0.5 + (u - 0.5) * width
+    fun y(v: Double) = if (height == 1.0) v else 0.5 + (v - 0.5) * height
+}
+
 class FrameSampler(
     private val buffer: ByteBuffer,
     private val rowStride: Int,
@@ -14,14 +23,19 @@ class FrameSampler(
     private val crop: Rect,
     private val rotation: Int,
     private val mirrored: Boolean,
+    previewAspect: Double,
 ) {
     private val limit = buffer.limit()
 
-    val aspect: Double = if (rotation == 90 || rotation == 270) crop.height().toDouble() / max(1, crop.width())
+    private val sourceAspect = if (rotation == 90 || rotation == 270) crop.height().toDouble() / max(1, crop.width())
     else crop.width().toDouble() / max(1, crop.height())
 
-    private fun offset(aIn: Double, b: Double): Int {
-        val a = if (mirrored) 1 - aIn else aIn
+    private val visible = PreviewCrop(sourceAspect, previewAspect)
+    val aspect = visible.aspect
+
+    private fun offset(aIn: Double, bIn: Double): Int {
+        val a = visible.x(if (mirrored) 1 - aIn else aIn)
+        val b = visible.y(bIn)
         val s: Double
         val t: Double
         when (rotation) {
