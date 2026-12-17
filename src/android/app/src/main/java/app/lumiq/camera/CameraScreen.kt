@@ -284,7 +284,8 @@ fun CameraScreen(
         var width = maxWidth
         var height = (width.value / viewAspect).toFloat().dp
         if (height > fullHeight) { height = fullHeight; width = (height.value * viewAspect).toFloat().dp }
-        if (!useSony && height < panelTop - statusBar) { height = panelTop - statusBar; width = maxWidth }
+        val strip = 40.dp
+        if (!useSony && height < panelTop - statusBar - strip) { height = panelTop - statusBar - strip; width = maxWidth }
         val sonyArea = (panelTop - statusBar).coerceAtLeast(120.dp)
         var turnedWidth = sonyArea
         if (sideways) {
@@ -374,14 +375,25 @@ fun CameraScreen(
                 .offset(y = -(navBar + panel + middleLift)).padding(horizontal = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.Bottom),
         ) {
-            HintPill(app)
-            if (aiShot.phase.isLocked) ShotProgress(aiShot)
+            if (useSony) {
+                HintPill(app)
+                if (aiShot.phase.isLocked) ShotProgress(aiShot)
+            }
             if (useSony && sony.hasFrame) FrostSurface { SonyExposureLine(sony) }
         }
 
         if (!useSony && camera.isRunning) {
-            Box(Modifier.align(Alignment.TopCenter).padding(top = minOf(imageBottom, panelTop - middle) - 48.dp)) {
+            Box(Modifier.align(Alignment.TopCenter).padding(top = minOf(imageBottom, panelTop - strip) - 48.dp)) {
                 LensPill(camera) { aiShot.stop(); camera.flip() }
+            }
+        }
+        if (!useSony) {
+            Column(
+                Modifier.align(Alignment.TopCenter).padding(top = minOf(imageBottom, panelTop - strip)).fillMaxWidth().height(strip).padding(horizontal = 20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
+            ) {
+                HintPill(app)
+                if (aiShot.phase.isLocked) ShotProgress(aiShot)
             }
         }
 
@@ -575,8 +587,7 @@ private fun HintPill(app: AppState) {
                 color = Palette.muted, fontSize = 12.sp, textAlign = TextAlign.Center, maxLines = 2,
             )
             else -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                LumiqMark(Modifier.size(14.dp), starColor = Palette.accent, bracketColor = Palette.muted)
-                Text("Tap ✦ for an AI shot", color = Palette.text.copy(alpha = 0.8f), fontSize = 12.sp, maxLines = 1)
+                Text("Tap ✦ to scan a new scene", color = Palette.muted, fontSize = 13.sp, maxLines = 1)
             }
         }
     }

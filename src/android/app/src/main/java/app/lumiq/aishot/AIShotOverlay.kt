@@ -137,21 +137,10 @@ fun AIShotInstruction(model: AIShotModel) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        val direction = model.direction
-        when {
-            phase == AIShotModel.Phase.Finding ->
-                CircularProgressIndicator(Modifier.size(12.dp), color = Palette.yellow, strokeWidth = 1.5.dp)
-            direction != null && phase == AIShotModel.Phase.Aiming -> {
-                val degrees = Math.toDegrees(atan2(direction.dx, -direction.dy)).toFloat()
-                GlyphIcon(Glyph.Arrow, Palette.yellow, 15.dp, rotation = degrees)
-            }
-            phase == AIShotModel.Phase.Ready -> GlyphIcon(Glyph.Check, Palette.yellow, 15.dp)
-            phase is AIShotModel.Phase.Failed -> GlyphIcon(Glyph.Warning, Palette.orange, 15.dp)
-        }
         Text(
             model.instruction,
-            color = if (phase == AIShotModel.Phase.Finding) Palette.yellow else Color.White,
-            fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis,
+            color = when { phase == AIShotModel.Phase.Finding -> Palette.yellow; phase is AIShotModel.Phase.Failed -> Palette.orange; else -> Color.White },
+            fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,
         )
     }
