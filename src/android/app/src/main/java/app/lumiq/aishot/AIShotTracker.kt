@@ -125,6 +125,8 @@ class TemplateTracker {
             }
             dy += 2
         }
+        // A blank or blurred frame has many tied matches. Never walk the search window off target.
+        if (bestScore <= 0f) return null
         val coarseX = bestX
         val coarseY = bestY
         for (fy in -1..1) for (fx in -1..1) {
@@ -132,6 +134,7 @@ class TemplateTracker {
             val score = ncc(frame, coarseX + fx, coarseY + fy, template, tMean, tStd)
             if (score > bestScore) { bestScore = score; bestX = coarseX + fx; bestY = coarseY + fy }
         }
+        if (bestScore < 0.3f) return null
         val peakX = bestX
         val peakY = bestY
         bestX = peakX + parabolicOffset(ncc(frame, peakX - 1, peakY, template, tMean, tStd), bestScore, ncc(frame, peakX + 1, peakY, template, tMean, tStd))

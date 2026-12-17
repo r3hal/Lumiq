@@ -108,7 +108,6 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.layout.heightIn
 import app.lumiq.sony.SonyRemoteCamera
@@ -392,7 +391,6 @@ fun CameraScreen(
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
             ) {
                 HintPill(app)
-                if (aiShot.phase.isLocked) ShotProgress(aiShot)
             }
         }
 
@@ -446,7 +444,7 @@ private fun Viewfinder(app: AppState, showExposure: Boolean, saved: Boolean, sav
         if (settings.grid || aiShot.phase.isActive) GridOverlay()
         val tilt = rememberDeviceTilt(settings.level || aiShot.phase.isActive)
         if (settings.level && !aiShot.phase.isActive) LevelOverlay(tilt)
-        if (aiShot.phase.isActive) AIShotOverlay(aiShot, tilt, topInset = topInset)
+        if (aiShot.phase.isActive) AIShotOverlay(aiShot, tilt, topInset = topInset, bottomInset = bottomInset)
         focusPoint?.let { p ->
             Canvas(Modifier.fillMaxSize()) {
                 val s = 64.dp.toPx()
@@ -696,26 +694,32 @@ private fun ShutterButton(enabled: Boolean, busy: Boolean, ready: Boolean, onCli
 private fun AIShotButton(phase: AIShotModel.Phase, enabled: Boolean, onClick: () -> Unit, onLongClick: (() -> Unit)?) {
     val searching = phase == AIShotModel.Phase.Finding || phase == AIShotModel.Phase.Aiming || phase == AIShotModel.Phase.Zooming
     val idle = phase == AIShotModel.Phase.Idle
-    val spin = rememberInfiniteTransition(label = "finding")
-    val angle by spin.animateFloat(0f, 360f, infiniteRepeatable(tween(1100, easing = LinearEasing)), label = "angle")
     Box(
-        Modifier.size(56.dp)
-            .drawWithContent {
-                drawContent()
-                if (phase == AIShotModel.Phase.Finding) {
-                    drawArc(Palette.accent, angle, 90f, false, style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round))
-                }
-            }
-            .clip(CircleShape)
-            .then(if (idle) Modifier.background(Palette.irisGradient) else Modifier.background(Palette.frost))
-            .border(if (idle) 1.5.dp else 0.5.dp, if (idle) Palette.accent.copy(alpha = 0.8f) else Palette.frostEdge, CircleShape)
+        Modifier.size(56.dp).clip(CircleShape)
             .combinedClickable(
                 enabled = enabled, onClickLabel = when { idle -> "AI Shot"; searching -> "Cancel AI Shot"; else -> "Find a new shot" },
                 onClick = onClick, onLongClick = onLongClick, onLongClickLabel = "Exit AI Shot",
             )
-            .alpha(if (enabled) 1f else 0.5f),
+            .alpha(if (enabled || idle) 1f else 0.5f),
         contentAlignment = Alignment.Center,
     ) {
+        // Paint the idle disc on the first frame, even while CameraX is starting.
+        Canvas(Modifier.fillMaxSize()) {
+            drawCircle(if (idle) Palette.accentStrong else Palette.frost)
+            if (idle) drawCircle(Palette.irisGradient)
+            val stroke = if (idle) 1.5.dp.toPx() else 0.5.dp.toPx()
+            drawCircle(
+                if (idle) Palette.accent.copy(alpha = 0.8f) else Palette.frostEdge,
+                radius = size.minDimension / 2 - stroke / 2, style = Stroke(stroke),
+            )
+        }
+        if (phase == AIShotModel.Phase.Finding) {
+            val spin = rememberInfiniteTransition(label = "finding")
+            val angle by spin.animateFloat(0f, 360f, infiniteRepeatable(tween(1100, easing = LinearEasing)), label = "angle")
+            Canvas(Modifier.fillMaxSize().padding(1.5.dp)) {
+                drawArc(Palette.accent, angle, 90f, false, style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round))
+            }
+        }
         when {
             idle -> LumiqMark(Modifier.size(28.dp), starColor = Color.White, bracketColor = Color.White)
             searching -> GlyphIcon(Glyph.Close, Palette.text, 20.dp)
@@ -794,7 +798,7 @@ private fun SonyViewfinder(app: AppState, saved: Boolean, saving: Boolean, onOpe
                 },
             )
             if (settings.grid || aiShot.phase.isActive) GridOverlay()
-            if (aiShot.phase.isActive) AIShotOverlay(aiShot, DeviceTilt(), topInset = topInset, showHorizon = false)
+            if (aiShot.phase.isActive) AIShotOverlay(aiShot, DeviceTilt(), topInset = topInset, phonePreview = false)
             focusPoint?.let { p ->
                 Canvas(Modifier.fillMaxSize()) {
                     val s = 64.dp.toPx()
