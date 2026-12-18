@@ -1,6 +1,14 @@
 package app.lumiq.library
 
 import android.graphics.Bitmap
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateCentroid
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -30,10 +38,17 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChanged
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -49,6 +64,8 @@ import app.lumiq.ui.LumiqDialog
 import app.lumiq.ui.Palette
 import app.lumiq.ui.SheetHeader
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.text.DateFormat
@@ -107,7 +124,7 @@ fun PhotoViewerScreen(app: AppState, start: File, onClose: () -> Unit, onEdit: (
             LaunchedEffect(file, file.lastModified()) { bitmap = withContext(Dispatchers.IO) { PhotoStore.decodeUpright(file, 2400) } }
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 val b = bitmap
-                if (b != null) Image(b.asImageBitmap(), contentDescription = "Photo", contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
+                if (b != null) ZoomablePhoto(b)
                 else CircularProgressIndicator(color = Palette.accent)
             }
         }
@@ -132,6 +149,65 @@ fun PhotoViewerScreen(app: AppState, start: File, onClose: () -> Unit, onEdit: (
             "Delete photo?", onDismiss = { confirmDelete = null },
             primary = "Delete" to { app.store.delete(file); confirmDelete = null }, secondary = "Cancel" to { confirmDelete = null }, destructive = true,
         ) { DialogText("This removes it from the Lumiq library. Copies already saved to your Gallery stay there.") }
+    }
+}
+
+@Composable
+private fun ZoomablePhoto(bitmap: Bitmap) {
+    var size by remember { mutableStateOf(IntSize.Zero) }
+    val viewport = remember(bitmap, size) { PhotoViewport(size, IntSize(bitmap.width, bitmap.height)) }
+    var zoom by remember(viewport) { mutableStateOf(PhotoZoom()) }
+    val scope = rememberCoroutineScope()
+    var animation by remember { mutableStateOf<Job?>(null) }
+
+    Box(
+        Modifier.fillMaxSize().clipToBounds().onSizeChanged { size = it }
+            .pointerInput(viewport) {
+                detectTapGestures(onDoubleTap = { tap ->
+                    animation?.cancel()
+                    val start = zoom
+                    val end = viewport.doubleTap(start, tap)
+                    animation = scope.launch {
+                        animate(0f, 1f, animationSpec = tween(220)) { t, _ ->
+                            zoom = viewport.bounded(
+                                start.scale + (end.scale - start.scale) * t,
+                                start.offset + (end.offset - start.offset) * t,
+                            )
+                        }
+                        zoom = end
+                    }
+                })
+            }
+            .pointerInput(viewport) {
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false)
+                    animation?.cancel()
+                    // A normal single-finger swipe belongs to the pager. Once a pinch
+                    // starts, keep the gesture until the last finger is lifted.
+                    var handling = zoom.scale > 1f
+                    do {
+                        val event = awaitPointerEvent()
+                        if (event.changes.count { it.pressed } > 1) handling = true
+                        if (handling && event.changes.any { it.pressed && it.previousPressed }) {
+                            zoom = viewport.transform(
+                                zoom, event.calculateCentroid(useCurrent = false),
+                                event.calculatePan(), event.calculateZoom(),
+                            )
+                            event.changes.forEach { if (it.positionChanged()) it.consume() }
+                        }
+                    } while (event.changes.any { it.pressed })
+                }
+            },
+    ) {
+        Image(
+            bitmap.asImageBitmap(), contentDescription = "Photo", contentScale = ContentScale.Fit,
+            modifier = Modifier.fillMaxSize().graphicsLayer {
+                scaleX = zoom.scale
+                scaleY = zoom.scale
+                translationX = zoom.offset.x
+                translationY = zoom.offset.y
+            },
+        )
     }
 }
 
